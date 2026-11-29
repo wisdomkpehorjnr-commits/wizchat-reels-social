@@ -547,21 +547,20 @@ const Chat = () => {
                       key={group.id}
                       onClick={() => setSelectedGroup(group.id)}
                       onContextMenu={(e) => handleGroupLongPress(e, group.id)}
-                      className="flex items-center justify-between p-4 hover:bg-accent cursor-pointer transition-colors relative group"
-                      style={{ borderBottom: '1px solid hsla(142, 60%, 49%, 0.2)' }}
+                      className="group relative flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 active:bg-muted/70 after:absolute after:bottom-0 after:left-[4.75rem] after:right-0 after:h-px after:bg-border/60"
                     >
                       <div className="flex items-center space-x-3 flex-1 min-w-0">
                         <CachedGroupAvatar src={group.avatar} name={group.name} />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center justify-between gap-2 mb-0.5">
                             <div className="flex items-center gap-1.5">
-                              <p className="font-semibold text-foreground truncate">{group.name}</p>
+                              <p className="text-[15px] font-semibold text-foreground truncate">{group.name}</p>
                               {isGroupFavorite && <Star className="w-3 h-3 text-yellow-500 fill-yellow-500 flex-shrink-0" />}
                             </div>
-                            {groupPreviewTime && <span className="text-xs text-muted-foreground flex-shrink-0">{formatGroupTime(groupPreviewTime)}</span>}
+                            {groupPreviewTime && <span className={`text-xs flex-shrink-0 ${unread > 0 ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{formatGroupTime(groupPreviewTime)}</span>}
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <p className={`text-sm truncate ${unread > 0 ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+                            <p className={`text-sm truncate ${unread > 0 ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
                               {groupPreview || `${group.member_count || 0} members`}
                             </p>
                             {unread > 0 && (
