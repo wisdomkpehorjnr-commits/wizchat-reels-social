@@ -333,13 +333,34 @@ const Home = () => {
         <div className="mx-auto w-full md:max-w-none">
           <div className="mb-6 flex items-center justify-between">
             <h1 className="home-instagram-title text-3xl font-semibold text-foreground">Home</h1>
+
+            {/* Modern rounded grey glass search and refresh buttons */}
             <div className="flex items-center gap-2">
-              <Button onClick={() => setShowSearch(true)} aria-label="Global search" variant="outline" size="sm">
-                <Search className="w-4 h-4 app-chrome-icon" />
+              <Button
+                onClick={() => setShowSearch(true)}
+                aria-label="Global search"
+                title="Search"
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 rounded-full border border-border/70 bg-card/65 text-muted-foreground shadow-sm backdrop-blur-xl transition-all duration-200 hover:border-primary/30 hover:bg-muted hover:text-foreground active:scale-95"
+              >
+                <Search className="h-[19px] w-[19px] stroke-[2.8]" />
               </Button>
-              <Button onClick={refreshFeed} disabled={refreshing} variant="outline" size="sm">
-                <RefreshCw className={`w-4 h-4 mr-2 app-chrome-icon ${refreshing ? 'animate-spin' : ''}`} />
-                {refreshing ? 'Refreshing...' : 'Refresh'}
+
+              <Button
+                onClick={refreshFeed}
+                disabled={refreshing}
+                aria-label="Refresh feed"
+                title="Refresh feed"
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 rounded-full border border-border/70 bg-card/65 text-muted-foreground shadow-sm backdrop-blur-xl transition-all duration-200 hover:border-primary/30 hover:bg-muted hover:text-foreground active:scale-95 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-[19px] w-[19px] stroke-[2.8] ${
+                    refreshing ? 'animate-spin' : ''
+                  }`}
+                />
               </Button>
             </div>
           </div>
