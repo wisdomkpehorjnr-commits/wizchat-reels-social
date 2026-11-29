@@ -15,6 +15,12 @@ type Screen = 'welcome' | 'login' | 'signup';
 
 const WELCOME_SEEN_KEY = 'wizchat_welcome_done';
 
+// Rounded font for the whole sign-in experience (Nunito has fully rounded letter ends).
+// ui-rounded gives a rounded look on Apple devices while the web font is loading or offline.
+const ROUNDED_FONT = "'Nunito', ui-rounded, 'SF Pro Rounded', 'Varela Round', system-ui, sans-serif";
+const FONT_LINK_ID = 'wizchat-auth-font';
+const FONT_URL = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap';
+
 // Password strength calculator (grey to green)
 const getPasswordStrength = (pwd: string): { score: number; label: string; bar: string; text: string } => {
   if (!pwd) return { score: 0, label: '', bar: '', text: '' };
@@ -39,6 +45,17 @@ const Backdrop = () => (
     <div className="absolute -bottom-36 left-1/4 h-96 w-96 rounded-full bg-gradient-to-tr from-primary/30 to-primary/5 blur-2xl" />
   </div>
 );
+
+// Shared styles. Headings and bold text use a theme-aware grey (light grey/white in dark themes).
+const headingText = 'text-foreground/70';
+const glassCard =
+  'rounded-[2rem] border border-border/50 bg-card/55 p-5 shadow-xl backdrop-blur-2xl sm:p-6';
+const primaryButton =
+  'flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:opacity-50';
+const glassButton =
+  'flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border bg-background/60 text-sm font-semibold text-foreground/80 backdrop-blur-xl transition-colors hover:bg-accent disabled:opacity-50';
+const backButton =
+  'flex h-10 w-10 items-center justify-center rounded-full border border-border/50 bg-card/60 text-foreground/70 backdrop-blur-xl transition-colors hover:bg-accent';
 
 interface GlassFieldProps {
   id: string;
@@ -69,7 +86,7 @@ const GlassField = ({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="ml-4 text-sm font-medium text-foreground">{label}</Label>
+      <Label htmlFor={id} className={`ml-4 text-sm font-semibold ${headingText}`}>{label}</Label>
       <div className={`flex h-12 items-center gap-2.5 rounded-full border bg-background/60 px-4 backdrop-blur-xl transition-colors focus-within:ring-2 ${ring}`}>
         <span className={`flex-shrink-0 ${iconColor}`}>{icon}</span>
         <input
@@ -80,7 +97,7 @@ const GlassField = ({
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
           disabled={disabled}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground/80 outline-none placeholder:text-muted-foreground disabled:opacity-60"
         />
         {trailing}
       </div>
@@ -102,6 +119,39 @@ const features = [
   { icon: Clapperboard, title: 'Watch and share reels', text: 'Short videos from people you follow' },
   { icon: Users, title: 'Join topic rooms', text: 'Talk about the things you love' },
 ];
+
+// Logo, name, tagline and feature list. Shown inside the welcome screen on phones,
+// and as the left panel on tablets and desktops.
+const BrandContent = () => (
+  <div className="flex w-full flex-col items-center text-center">
+    <div className="rounded-full border border-border/50 bg-card/60 p-2.5 shadow-xl backdrop-blur-2xl">
+      <Logo size="xl" className="!h-20 !w-20" />
+    </div>
+    <h2 className={`mt-6 text-3xl font-extrabold tracking-tight md:text-4xl ${headingText}`}>Welcome to WizChat</h2>
+    <p className="mt-2 text-sm font-semibold text-muted-foreground md:text-base">Connect. Share. Discover.</p>
+
+    <div className={`${glassCard} mt-8 w-full space-y-4 text-left`}>
+      {features.map(({ icon: Icon, title, text }) => (
+        <div key={title} className="flex items-center gap-3">
+          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Icon className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className={`text-sm font-bold ${headingText}`}>{title}</p>
+            <p className="text-xs text-muted-foreground">{text}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+const stepMotion = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.3 },
+};
 
 const Login = () => {
   const { user, login, signUp, loginWithGoogle, loading } = useAuth();
@@ -127,6 +177,16 @@ const Login = () => {
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);
     };
+  }, []);
+
+  // Load the rounded font once
+  useEffect(() => {
+    if (document.getElementById(FONT_LINK_ID)) return;
+    const link = document.createElement('link');
+    link.id = FONT_LINK_ID;
+    link.rel = 'stylesheet';
+    link.href = FONT_URL;
+    document.head.appendChild(link);
   }, []);
 
   if (user && !loading) return <Navigate to="/" replace />;
@@ -193,13 +253,6 @@ const Login = () => {
     toast({ title: "Password reset", description: "Password reset is coming soon. Please contact support if you're locked out." });
   };
 
-  const primaryButton =
-    'flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:opacity-50';
-  const glassButton =
-    'flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border bg-background/60 text-sm font-semibold text-foreground backdrop-blur-xl transition-colors hover:bg-accent disabled:opacity-50';
-  const glassCard =
-    'rounded-[2rem] border border-border/50 bg-card/55 p-5 shadow-xl backdrop-blur-2xl sm:p-6';
-
   const eyeButton = (shown: boolean, toggle: () => void, label: string) => (
     <button
       type="button"
@@ -218,274 +271,251 @@ const Login = () => {
     </span>
   );
 
+  const nextButton = (
+    <button type="button" onClick={goNext} className={primaryButton}>
+      <span className="flex items-center gap-2">
+        Next
+        <ArrowRight className="h-4 w-4" />
+      </span>
+    </button>
+  );
+
   return (
-    <div className="relative min-h-[100dvh] overflow-hidden bg-background">
+    <div className="relative min-h-[100dvh] overflow-hidden bg-background" style={{ fontFamily: ROUNDED_FONT }}>
       <Backdrop />
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))]">
-        <AnimatePresence mode="wait">
-          {/* ---------- Welcome ---------- */}
-          {screen === 'welcome' && (
-            <motion.div
-              key="welcome"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3 }}
-              className="flex flex-1 flex-col justify-between"
-            >
-              <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-                <div className="rounded-full border border-border/50 bg-card/60 p-3 shadow-xl backdrop-blur-2xl">
-                  <Logo size="xl" />
+      {/* Full-width layout: one column on phones, brand panel + form panel on tablets and desktops */}
+      <div className="relative z-10 grid min-h-[100dvh] w-full md:grid-cols-[2fr_3fr] lg:grid-cols-2">
+        {/* Brand panel (tablet & desktop) */}
+        <aside className="relative hidden bg-gradient-to-br from-primary/25 via-primary/10 to-transparent md:block">
+          <div className="sticky top-0 flex h-[100dvh] items-center justify-center px-8 lg:px-14">
+            <div className="w-full max-w-lg">
+              <BrandContent />
+            </div>
+          </div>
+        </aside>
+
+        {/* Main panel */}
+        <main className="flex min-h-[100dvh] w-full flex-col px-6 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] md:px-10 md:py-10 lg:px-14 xl:px-20">
+          <AnimatePresence mode="wait">
+            {/* ---------- Welcome ---------- */}
+            {screen === 'welcome' && (
+              <motion.div key="welcome" {...stepMotion} className="flex flex-1 flex-col xl:mx-auto xl:w-full xl:max-w-2xl">
+                {/* Phones */}
+                <div className="flex flex-1 flex-col justify-between md:hidden">
+                  <div className="flex flex-1 items-center py-8">
+                    <BrandContent />
+                  </div>
+                  {nextButton}
                 </div>
-                <h1 className="mt-6 text-3xl font-bold tracking-tight text-foreground">Welcome to WizChat</h1>
-                <p className="mt-2 text-sm font-medium text-muted-foreground">Connect. Share. Discover.</p>
 
-                <div className={`${glassCard} mt-8 w-full space-y-4 text-left`}>
-                  {features.map(({ icon: Icon, title, text }) => (
-                    <div key={title} className="flex items-center gap-3">
-                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground">{title}</p>
-                        <p className="text-xs text-muted-foreground">{text}</p>
-                      </div>
-                    </div>
-                  ))}
+                {/* Tablets & desktops */}
+                <div className="hidden flex-1 flex-col justify-center md:flex">
+                  <h1 className={`text-4xl font-extrabold tracking-tight ${headingText}`}>Get started</h1>
+                  <p className="mt-2 text-base text-muted-foreground">Sign in or create an account to join the conversation.</p>
+                  <div className="mt-8">{nextButton}</div>
                 </div>
-              </div>
+              </motion.div>
+            )}
 
-              <button type="button" onClick={goNext} className={primaryButton}>
-                <span className="flex items-center gap-2">
-                  Next
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </button>
-            </motion.div>
-          )}
+            {/* ---------- Sign in ---------- */}
+            {screen === 'login' && (
+              <motion.div key="login" {...stepMotion} className="flex flex-1 flex-col md:justify-center xl:mx-auto xl:w-full xl:max-w-2xl">
+                <div className="flex items-center justify-between">
+                  <button type="button" onClick={() => setScreen('welcome')} aria-label="Back to welcome" className={backButton}>
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <Logo size="md" className="!h-10 !w-10 border border-border/50 md:hidden" />
+                </div>
 
-          {/* ---------- Sign in ---------- */}
-          {screen === 'login' && (
-            <motion.div
-              key="login"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3 }}
-              className="flex flex-1 flex-col"
-            >
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setScreen('welcome')}
-                  aria-label="Back to welcome"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border/50 bg-card/60 text-foreground backdrop-blur-xl transition-colors hover:bg-accent"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <Logo size="md" className="border border-border/50" />
-              </div>
+                <div className="mt-8">
+                  <h1 className={`text-3xl font-extrabold tracking-tight md:text-4xl ${headingText}`}>Welcome back</h1>
+                  <p className="mt-1 text-sm text-muted-foreground md:text-base">Sign in to continue to your account</p>
+                </div>
 
-              <div className="mt-8">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground">Welcome back</h1>
-                <p className="mt-1 text-sm text-muted-foreground">Sign in to continue to your account</p>
-              </div>
-
-              <div className={`${glassCard} mt-6`}>
-                <form onSubmit={handleEmailLogin} className="space-y-4">
-                  <GlassField
-                    id="email"
-                    label="Email"
-                    type="email"
-                    autoComplete="email"
-                    icon={<Mail className="h-4 w-4" />}
-                    placeholder="name@example.com"
-                    value={email}
-                    onChange={setEmail}
-                    disabled={isLoggingIn}
-                  />
-                  <div>
+                <div className={`${glassCard} mt-6`}>
+                  <form onSubmit={handleEmailLogin} className="space-y-4">
                     <GlassField
-                      id="password"
-                      label="Password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      icon={<Lock className="h-4 w-4" />}
-                      placeholder="Enter your password"
-                      value={password}
-                      onChange={setPassword}
+                      id="email"
+                      label="Email"
+                      type="email"
+                      autoComplete="email"
+                      icon={<Mail className="h-4 w-4" />}
+                      placeholder="name@example.com"
+                      value={email}
+                      onChange={setEmail}
                       disabled={isLoggingIn}
-                      trailing={eyeButton(showPassword, () => setShowPassword(!showPassword), showPassword ? 'Hide password' : 'Show password')}
                     />
-                    <div className="mt-2 flex justify-end pr-3">
-                      <button type="button" onClick={handleForgotPassword} className="text-xs font-semibold text-primary hover:underline">
-                        Forgot password?
-                      </button>
+                    <div>
+                      <GlassField
+                        id="password"
+                        label="Password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        icon={<Lock className="h-4 w-4" />}
+                        placeholder="Enter your password"
+                        value={password}
+                        onChange={setPassword}
+                        disabled={isLoggingIn}
+                        trailing={eyeButton(showPassword, () => setShowPassword(!showPassword), showPassword ? 'Hide password' : 'Show password')}
+                      />
+                      <div className="mt-2 flex justify-end pr-3">
+                        <button type="button" onClick={handleForgotPassword} className="text-xs font-bold text-primary hover:underline">
+                          Forgot password?
+                        </button>
+                      </div>
                     </div>
+
+                    <button type="submit" disabled={isLoggingIn || !email || !password} className={primaryButton}>
+                      {isLoggingIn ? spinner('Signing in...') : (
+                        <span className="flex items-center gap-2">
+                          Sign In
+                          <ArrowRight className="h-4 w-4" />
+                        </span>
+                      )}
+                    </button>
+                  </form>
+
+                  <div className="my-5 flex items-center gap-3">
+                    <span className="h-px flex-1 bg-border" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">or continue with</span>
+                    <span className="h-px flex-1 bg-border" />
                   </div>
 
-                  <button type="submit" disabled={isLoggingIn || !email || !password} className={primaryButton}>
-                    {isLoggingIn ? spinner('Signing in...') : (
-                      <span className="flex items-center gap-2">
-                        Sign In
-                        <ArrowRight className="h-4 w-4" />
-                      </span>
-                    )}
+                  <button type="button" onClick={handleGoogleLogin} disabled={isLoggingIn} className={glassButton}>
+                    <GoogleIcon />
+                    Google
                   </button>
-                </form>
-
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-border" />
-                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">or continue with</span>
-                  <span className="h-px flex-1 bg-border" />
                 </div>
 
-                <button type="button" onClick={handleGoogleLogin} disabled={isLoggingIn} className={glassButton}>
-                  <GoogleIcon />
-                  Google
-                </button>
-              </div>
+                <p className="mt-auto pt-8 text-center text-sm text-muted-foreground md:mt-6 md:pt-0">
+                  Don't have an account?{' '}
+                  <button type="button" onClick={() => setScreen('signup')} className="font-bold text-primary hover:underline">
+                    Create account
+                  </button>
+                </p>
+              </motion.div>
+            )}
 
-              <p className="mt-auto pt-8 text-center text-sm text-muted-foreground">
-                Don't have an account?{' '}
-                <button type="button" onClick={() => setScreen('signup')} className="font-bold text-primary hover:underline">
-                  Create account
-                </button>
-              </p>
-            </motion.div>
-          )}
+            {/* ---------- Sign up ---------- */}
+            {screen === 'signup' && (
+              <motion.div key="signup" {...stepMotion} className="flex flex-1 flex-col md:justify-center xl:mx-auto xl:w-full xl:max-w-2xl">
+                <div className="flex items-center justify-between">
+                  <button type="button" onClick={() => setScreen('login')} aria-label="Back to sign in" className={backButton}>
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <Logo size="md" className="!h-10 !w-10 border border-border/50 md:hidden" />
+                </div>
 
-          {/* ---------- Sign up ---------- */}
-          {screen === 'signup' && (
-            <motion.div
-              key="signup"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3 }}
-              className="flex flex-1 flex-col"
-            >
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setScreen('login')}
-                  aria-label="Back to sign in"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border/50 bg-card/60 text-foreground backdrop-blur-xl transition-colors hover:bg-accent"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <Logo size="md" className="border border-border/50" />
-              </div>
+                <div className="mt-8">
+                  <h1 className={`text-3xl font-extrabold tracking-tight md:text-4xl ${headingText}`}>Create account</h1>
+                  <p className="mt-1 text-sm text-muted-foreground md:text-base">Join WizChat to connect with friends</p>
+                </div>
 
-              <div className="mt-8">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground">Create account</h1>
-                <p className="mt-1 text-sm text-muted-foreground">Join WizChat to connect with friends</p>
-              </div>
-
-              <div className={`${glassCard} mt-6`}>
-                <form onSubmit={handleEmailSignUp} className="space-y-4">
-                  <GlassField
-                    id="signup-name"
-                    label="Name"
-                    autoComplete="name"
-                    icon={<User className="h-4 w-4" />}
-                    placeholder="Your name (optional)"
-                    value={name}
-                    onChange={setName}
-                    disabled={isLoggingIn}
-                  />
-                  <GlassField
-                    id="signup-email"
-                    label="Email"
-                    type="email"
-                    autoComplete="email"
-                    icon={<Mail className="h-4 w-4" />}
-                    placeholder="name@example.com"
-                    value={email}
-                    onChange={setEmail}
-                    disabled={isLoggingIn}
-                  />
-                  <div>
+                <div className={`${glassCard} mt-6`}>
+                  <form onSubmit={handleEmailSignUp} className="space-y-4">
                     <GlassField
-                      id="signup-password"
-                      label="Password"
-                      type={showPassword ? 'text' : 'password'}
+                      id="signup-name"
+                      label="Name"
+                      autoComplete="name"
+                      icon={<User className="h-4 w-4" />}
+                      placeholder="Your name (optional)"
+                      value={name}
+                      onChange={setName}
+                      disabled={isLoggingIn}
+                    />
+                    <GlassField
+                      id="signup-email"
+                      label="Email"
+                      type="email"
+                      autoComplete="email"
+                      icon={<Mail className="h-4 w-4" />}
+                      placeholder="name@example.com"
+                      value={email}
+                      onChange={setEmail}
+                      disabled={isLoggingIn}
+                    />
+                    <div>
+                      <GlassField
+                        id="signup-password"
+                        label="Password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        icon={<Lock className="h-4 w-4" />}
+                        placeholder="Create a strong password"
+                        value={password}
+                        onChange={setPassword}
+                        disabled={isLoggingIn}
+                        trailing={eyeButton(showPassword, () => setShowPassword(!showPassword), showPassword ? 'Hide password' : 'Show password')}
+                      />
+                      {password.length > 0 && (
+                        <div className="space-y-1.5 px-3 pt-2">
+                          <div className="flex h-1.5 gap-1.5">
+                            {[1, 2, 3, 4, 5].map((i) => (
+                              <div
+                                key={i}
+                                className={`flex-1 rounded-full transition-colors duration-300 ${i <= passwordStrength.score ? passwordStrength.bar : 'bg-muted'}`}
+                              />
+                            ))}
+                          </div>
+                          <p className={`text-xs font-semibold ${passwordStrength.text}`}>{passwordStrength.label}</p>
+                        </div>
+                      )}
+                    </div>
+                    <GlassField
+                      id="confirm-password"
+                      label="Confirm Password"
+                      type={showConfirm ? 'text' : 'password'}
                       autoComplete="new-password"
                       icon={<Lock className="h-4 w-4" />}
-                      placeholder="Create a strong password"
-                      value={password}
-                      onChange={setPassword}
+                      placeholder="Confirm your password"
+                      value={confirmPassword}
+                      onChange={setConfirmPassword}
                       disabled={isLoggingIn}
-                      trailing={eyeButton(showPassword, () => setShowPassword(!showPassword), showPassword ? 'Hide password' : 'Show password')}
+                      state={confirmPassword.length === 0 ? 'neutral' : passwordsMatch ? 'valid' : 'invalid'}
+                      trailing={
+                        <span className="flex items-center gap-1">
+                          {confirmPassword.length > 0 && (
+                            <span className={passwordsMatch ? 'text-primary' : 'text-destructive'}>
+                              {passwordsMatch ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                            </span>
+                          )}
+                          {eyeButton(showConfirm, () => setShowConfirm(!showConfirm), showConfirm ? 'Hide password' : 'Show password')}
+                        </span>
+                      }
                     />
-                    {password.length > 0 && (
-                      <div className="space-y-1.5 px-3 pt-2">
-                        <div className="flex h-1.5 gap-1.5">
-                          {[1, 2, 3, 4, 5].map((i) => (
-                            <div
-                              key={i}
-                              className={`flex-1 rounded-full transition-colors duration-300 ${i <= passwordStrength.score ? passwordStrength.bar : 'bg-muted'}`}
-                            />
-                          ))}
-                        </div>
-                        <p className={`text-xs font-medium ${passwordStrength.text}`}>{passwordStrength.label}</p>
-                      </div>
-                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isLoggingIn || !email || !password || !confirmPassword || !passwordsMatch}
+                      className={primaryButton}
+                    >
+                      {isLoggingIn ? spinner('Creating account...') : 'Create Account'}
+                    </button>
+                  </form>
+
+                  <div className="my-5 flex items-center gap-3">
+                    <span className="h-px flex-1 bg-border" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">or sign up with</span>
+                    <span className="h-px flex-1 bg-border" />
                   </div>
-                  <GlassField
-                    id="confirm-password"
-                    label="Confirm Password"
-                    type={showConfirm ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    icon={<Lock className="h-4 w-4" />}
-                    placeholder="Confirm your password"
-                    value={confirmPassword}
-                    onChange={setConfirmPassword}
-                    disabled={isLoggingIn}
-                    state={confirmPassword.length === 0 ? 'neutral' : passwordsMatch ? 'valid' : 'invalid'}
-                    trailing={
-                      <span className="flex items-center gap-1">
-                        {confirmPassword.length > 0 && (
-                          <span className={passwordsMatch ? 'text-primary' : 'text-destructive'}>
-                            {passwordsMatch ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-                          </span>
-                        )}
-                        {eyeButton(showConfirm, () => setShowConfirm(!showConfirm), showConfirm ? 'Hide password' : 'Show password')}
-                      </span>
-                    }
-                  />
 
-                  <button
-                    type="submit"
-                    disabled={isLoggingIn || !email || !password || !confirmPassword || !passwordsMatch}
-                    className={primaryButton}
-                  >
-                    {isLoggingIn ? spinner('Creating account...') : 'Create Account'}
+                  <button type="button" onClick={handleGoogleLogin} disabled={isLoggingIn} className={glassButton}>
+                    <GoogleIcon />
+                    Google
                   </button>
-                </form>
-
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-border" />
-                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">or sign up with</span>
-                  <span className="h-px flex-1 bg-border" />
                 </div>
 
-                <button type="button" onClick={handleGoogleLogin} disabled={isLoggingIn} className={glassButton}>
-                  <GoogleIcon />
-                  Google
-                </button>
-              </div>
-
-              <p className="mt-auto pt-8 text-center text-sm text-muted-foreground">
-                Already have an account?{' '}
-                <button type="button" onClick={() => setScreen('login')} className="font-bold text-primary hover:underline">
-                  Sign in
-                </button>
-              </p>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                <p className="mt-auto pt-8 text-center text-sm text-muted-foreground md:mt-6 md:pt-0">
+                  Already have an account?{' '}
+                  <button type="button" onClick={() => setScreen('login')} className="font-bold text-primary hover:underline">
+                    Sign in
+                  </button>
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
       </div>
     </div>
   );
