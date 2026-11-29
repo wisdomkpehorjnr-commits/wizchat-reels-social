@@ -156,27 +156,26 @@ const ChatListItem = ({ friend, isPinned, onClick, isWizAi, onPinToggle, onDelet
       <div
         onClick={onClick}
         onContextMenu={(e) => { e.preventDefault(); handleLongPress(e); }}
-        className="flex items-center gap-3 p-4 hover:bg-accent cursor-pointer transition-colors relative"
-        style={{ borderBottom: '1px solid hsla(142, 60%, 49%, 0.2)' }}
+        className={`relative flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 active:bg-muted/70 after:absolute after:bottom-0 after:left-[4.75rem] after:right-0 after:h-px after:bg-border/60 ${isWizAi ? 'bg-primary/5' : ''}`}
       >
-        <div className="relative">
-          <Avatar className={`${isOnline && !isWizAi ? 'ring-2 ring-green-500 ring-offset-2 ring-offset-background' : ''}`}>
+        <div className="relative flex-shrink-0">
+          <Avatar className="h-12 w-12">
             <AvatarImage src={cachedAvatarUrl} />
             <AvatarFallback className={isWizAi ? 'bg-primary text-primary-foreground' : ''}>{friend.name.charAt(0)}</AvatarFallback>
           </Avatar>
-          {!isWizAi && <OnlineStatusIndicator userId={friend.id} />}
+          {!isWizAi && <OnlineStatusIndicator userId={friend.id} className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-background bg-green-500" />}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex items-center justify-between gap-2 mb-0.5">
             <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <p className={`font-semibold truncate ${isWizAi ? 'text-primary' : ''}`}>{friend.name}{((friend) as any)?.is_verified && <VerifiedBadge size={15} className="ml-1 align-middle" />}</p>
+              <p className={`text-[15px] font-semibold truncate ${isWizAi ? 'text-primary' : ''}`}>{friend.name}{((friend) as any)?.is_verified && <VerifiedBadge size={15} className="ml-1 align-middle" />}</p>
               {pinned && <Pin className="w-3 h-3 text-primary flex-shrink-0" />}
               {isFavorite && <Star className="w-3 h-3 text-yellow-500 fill-yellow-500 flex-shrink-0" />}
             </div>
-            {lastMessageTime && <span className="text-xs text-muted-foreground flex-shrink-0">{formatMessageTime(lastMessageTime)}</span>}
+            {lastMessageTime && <span className={`text-xs flex-shrink-0 ${unreadCount > 0 && !isWizAi ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{formatMessageTime(lastMessageTime)}</span>}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <p className={`text-sm line-clamp-1 flex-1 ${unreadCount > 0 && !isWizAi ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+            <p className={`text-sm line-clamp-1 flex-1 ${unreadCount > 0 && !isWizAi ? 'font-medium text-foreground' : 'text-muted-foreground'} ${lastMessage.includes('This message was deleted') ? 'italic' : ''}`}>
               {lastMessage || (isWizAi ? "Ask me anything — I'm here to help!" : '')}
             </p>
             {unreadCount > 0 && !isWizAi && (
