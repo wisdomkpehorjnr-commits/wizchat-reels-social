@@ -344,7 +344,7 @@ const Home = () => {
                 size="icon"
                 className="h-10 w-10 rounded-full border border-border/70 bg-card/65 text-muted-foreground shadow-sm backdrop-blur-xl transition-all duration-200 hover:border-primary/30 hover:bg-muted hover:text-foreground active:scale-95"
               >
-                <Search className="h-[19px] w-[19px] stroke-[2.8]" />
+                <Search className="h-[19px] w-[20px] stroke-[3.5]" />
               </Button>
 
               <Button
@@ -357,7 +357,7 @@ const Home = () => {
                 className="h-10 w-10 rounded-full border border-border/70 bg-card/65 text-muted-foreground shadow-sm backdrop-blur-xl transition-all duration-200 hover:border-primary/30 hover:bg-muted hover:text-foreground active:scale-95 disabled:opacity-60"
               >
                 <RefreshCw
-                  className={`h-[19px] w-[19px] stroke-[2.8] ${
+                  className={`h-[20px] w-[19px] stroke-[3.5] ${
                     refreshing ? 'animate-spin' : ''
                   }`}
                 />
