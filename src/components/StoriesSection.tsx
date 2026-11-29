@@ -28,6 +28,8 @@ const storiesStore = {
   stories: [] as Story[],
   lastFetchTime: 0,
   hasInitialized: false,
+  hasCompletedInitialFetch: false,
+  isFetching: false,
 };
 
 const initializeStoriesFromLocalStorage = () => {
@@ -51,6 +53,7 @@ const initializeStoriesFromLocalStorage = () => {
         }));
 
         storiesStore.lastFetchTime = parsed.timestamp || 0;
+        storiesStore.hasCompletedInitialFetch = true;
       }
     }
   } catch (e) {
@@ -233,7 +236,9 @@ const StoriesSection: React.FC = () => {
 
   const [stories, setStories] = useState<Story[]>(storiesStore.stories);
   const [groupedStories, setGroupedStories] = useState<GroupedStory[]>([]);
-  const [loading, setLoading] = useState(storiesStore.stories.length === 0);
+  const [loading, setLoading] = useState(
+    storiesStore.stories.length === 0 && !storiesStore.hasCompletedInitialFetch
+  );
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [storyContent, setStoryContent] = useState('');
   const [storyMedia, setStoryMedia] = useState<File | null>(null);
@@ -250,14 +255,17 @@ const StoriesSection: React.FC = () => {
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
 
-    const now = Date.now();
-    const timeSinceLastFetch = now - storiesStore.lastFetchTime;
-    const isCacheStale = timeSinceLastFetch > STORIES_MIN_REFRESH_INTERVAL_MS;
+    const isCacheStale =
+      Date.now() - storiesStore.lastFetchTime > STORIES_MIN_REFRESH_INTERVAL_MS;
 
-    if (storiesStore.stories.length > 0 && !isCacheStale) {
-      setLoading(false);
+    if (storiesStore.stories.length === 0 && !storiesStore.hasCompletedInitialFetch) {
+      // No usable cache yet: show the initial skeleton while fetching.
+      loadStories(false);
+    } else if (isCacheStale) {
+      // Keep cached stories visible and refresh them silently.
+      loadStories(true);
     } else {
-      loadStories(storiesStore.stories.length > 0);
+      setLoading(false);
     }
 
     const channel = supabase.channel('stories-updates').on('postgres_changes', {
@@ -308,8 +316,15 @@ const StoriesSection: React.FC = () => {
   }, [stories]);
 
   const loadStories = async (silent = false) => {
+    // Prevent duplicate requests from remounts, realtime events, and actions.
+    if (storiesStore.isFetching) return;
+
+    storiesStore.isFetching = true;
+
     try {
-      if (!silent) setLoading(true);
+      if (!silent && storiesStore.stories.length === 0) {
+        setLoading(true);
+      }
 
       const { data: storiesData, error: storiesError } = await supabase
         .from('stories')
@@ -340,6 +355,9 @@ const StoriesSection: React.FC = () => {
       if (!storiesData || storiesData.length === 0) {
         setStories([]);
         storiesStore.stories = [];
+        storiesStore.lastFetchTime = Date.now();
+        storiesStore.hasCompletedInitialFetch = true;
+        saveStoriesToLocalStorage([]);
         return;
       }
 
@@ -379,6 +397,7 @@ const StoriesSection: React.FC = () => {
       setStories(storiesWithProfiles);
       storiesStore.stories = storiesWithProfiles;
       storiesStore.lastFetchTime = Date.now();
+      storiesStore.hasCompletedInitialFetch = true;
       saveStoriesToLocalStorage(storiesWithProfiles);
 
       preloadStoriesMedia(storiesWithProfiles);
@@ -389,6 +408,8 @@ const StoriesSection: React.FC = () => {
         setStories([]);
       }
     } finally {
+      storiesStore.isFetching = false;
+      storiesStore.hasCompletedInitialFetch = true;
       setLoading(false);
     }
   };
@@ -517,6 +538,7 @@ const StoriesSection: React.FC = () => {
       fileInputRef.current.value = '';
     }
   };
+
 
   const createStory = async () => {
     if (!storyContent.trim() && !storyMedia) return;
