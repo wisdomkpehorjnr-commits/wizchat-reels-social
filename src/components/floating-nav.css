@@ -1,0 +1,30 @@
+
+/* Floating tablet and desktop navigation glass surface */
+
+.wizchat-floating-nav-surface {
+  background-color: rgba(255, 255, 255, 0.65);
+}
+
+/* Dark theme */
+.dark .wizchat-floating-nav-surface {
+  background-color: rgba(2, 6, 23, 0.65);
+}
+
+/* Ultra theme: transparent glass */
+.ultra .wizchat-floating-nav-surface {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Inactive icons: grey */
+.wizchat-floating-nav-muted-icon {
+  color: #B8B8B8 !important;
+}
+
+/* Active icons: white */
+.wizchat-floating-nav-active-icon {
+  color: #FFFFFF !important;
+}
