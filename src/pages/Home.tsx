@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import Layout from '@/components/Layout';
 import CreatePost from '@/components/CreatePost';
@@ -7,7 +8,7 @@ import FriendsSuggestionCard from '@/components/FriendsSuggestionCard';
 import PeopleYouMayKnowCard from '@/components/PeopleYouMayKnowCard';
 import ReelsPromoCard from '@/components/ReelsPromoCard';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, Sparkles } from 'lucide-react';
 import { dataService } from '@/services/dataService';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -359,15 +360,24 @@ const Home = () => {
               </div>
             )}
             emptyFallback={
-              <div className="text-center py-12">
-                {!navigator.onLine ? (
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-14 h-14 rounded-full bg-muted/30 backdrop-blur-xl flex items-center justify-center">
-                      <RefreshCw className="w-7 h-7 text-muted-foreground" />
-                    </div>
-                    <p class="text-muted-foreground">You're offline. Posts will appear once you connect.</p>
+              <div className="flex justify-center px-2 py-10 sm:py-14">
+                <div className="w-full max-w-md rounded-3xl border border-border/70 bg-card/80 px-6 py-9 text-center shadow-sm backdrop-blur-xl sm:px-8">
+                  <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">
+                    {navigator.onLine ? (
+                      <Sparkles className="h-8 w-8" strokeWidth={1.9} />
+                    ) : (
+                      <RefreshCw className="h-8 w-8" strokeWidth={1.9} />
+                    )}
                   </div>
-                ) : <p className="text-muted-foreground">No posts yet. Start following people to see their posts!</p>}
+                  <h2 className="text-lg font-bold tracking-tight text-foreground">
+                    {navigator.onLine ? 'Your feed is just getting started' : "You're offline"}
+                  </h2>
+                  <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
+                    {navigator.onLine
+                      ? 'Follow people and share your moments. Their latest posts will show up here.'
+                      : 'Your posts will appear here as soon as your connection is back.'}
+                  </p>
+                </div>
               </div>
             }
             onRetry={() => loadPosts()}
