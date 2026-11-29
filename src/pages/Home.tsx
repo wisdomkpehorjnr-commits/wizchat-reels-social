@@ -383,7 +383,6 @@ const Home = () => {
             onRetry={() => loadPosts()}
           >
             <div className="home-feed-list space-y-6">
-              <PeopleYouMayKnowCard />
               {regularPosts.map((post, index) => {
                 const position = index + 1;
                 const shouldShowReels = position % 8 === 0;
