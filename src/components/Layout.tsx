@@ -29,6 +29,7 @@ import NotificationSystem from './NotificationSystem';
 import LogoutButton from './LogoutButton';
 import SmartAvatar from './SmartAvatar';
 import { useT } from '@/i18n';
+import './floating-nav.css';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -416,13 +417,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             flex items-center gap-2
             rounded-[1.4rem]
             border border-white/60 dark:border-white/15
-            bg-white/65 dark:bg-slate-950/65
+            wizchat-floating-nav-surface
             px-2.5 py-2
             shadow-[0_12px_40px_rgba(0,0,0,0.13),inset_0_1px_0_rgba(255,255,255,0.55)]
             ring-1 ring-black/5 dark:ring-white/10
             backdrop-blur-2xl
-            supports-[backdrop-filter]:bg-white/50
-            dark:supports-[backdrop-filter]:bg-slate-950/55
           "
         >
           {/* Drag handle */}
@@ -439,13 +438,16 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               flex h-10 w-7 shrink-0 touch-none
               cursor-grab items-center justify-center
               rounded-xl
-              text-foreground/65
+              wizchat-floating-nav-muted-icon
               transition-all duration-200
-              hover:bg-foreground/10 hover:text-foreground
+              hover:bg-foreground/10
               active:cursor-grabbing
             "
           >
-            <GripVertical className="h-[18px] w-[18px]" strokeWidth={2.8} />
+            <GripVertical
+              className="h-[18px] w-[18px] wizchat-floating-nav-muted-icon"
+              strokeWidth={2.8}
+            />
           </button>
 
           {/* Navigation tabs */}
@@ -483,8 +485,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                       transition-all duration-300
                       ${
                         active
-                          ? 'scale-110 text-primary-foreground'
-                          : 'text-foreground/75 group-hover:scale-110 group-hover:text-foreground'
+                          ? 'scale-110 wizchat-floating-nav-active-icon'
+                          : 'wizchat-floating-nav-muted-icon group-hover:scale-110'
                       }
                     `}
                     strokeWidth={2.7}
@@ -497,8 +499,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                       transition-all duration-300
                       ${
                         active
-                          ? 'text-primary-foreground'
-                          : 'text-foreground/75 group-hover:text-foreground'
+                          ? 'text-white'
+                          : 'text-[#B8B8B8] group-hover:text-white'
                       }
                     `}
                   >
