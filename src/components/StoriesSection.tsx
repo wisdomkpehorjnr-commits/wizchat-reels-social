@@ -1,5 +1,6 @@
+
 import VerifiedBadge from '@/components/VerifiedBadge';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -22,14 +23,13 @@ interface GroupedStory {
 }
 
 const STORIES_CACHE_KEY = 'wizchat_stories_cache';
-const STORIES_MIN_REFRESH_INTERVAL_MS = 2 * 60 * 1000;
 
 const storiesStore = {
   stories: [] as Story[],
   lastFetchTime: 0,
   hasInitialized: false,
-  hasCompletedInitialFetch: false,
   isFetching: false,
+  refreshRequested: false,
 };
 
 const initializeStoriesFromLocalStorage = () => {
@@ -53,7 +53,6 @@ const initializeStoriesFromLocalStorage = () => {
         }));
 
         storiesStore.lastFetchTime = parsed.timestamp || 0;
-        storiesStore.hasCompletedInitialFetch = true;
       }
     }
   } catch (e) {
@@ -235,10 +234,6 @@ const StoriesSection: React.FC = () => {
   const { toast } = useToast();
 
   const [stories, setStories] = useState<Story[]>(storiesStore.stories);
-  const [groupedStories, setGroupedStories] = useState<GroupedStory[]>([]);
-  const [loading, setLoading] = useState(
-    storiesStore.stories.length === 0 && !storiesStore.hasCompletedInitialFetch
-  );
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [storyContent, setStoryContent] = useState('');
   const [storyMedia, setStoryMedia] = useState<File | null>(null);
@@ -255,18 +250,8 @@ const StoriesSection: React.FC = () => {
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
 
-    const isCacheStale =
-      Date.now() - storiesStore.lastFetchTime > STORIES_MIN_REFRESH_INTERVAL_MS;
-
-    if (storiesStore.stories.length === 0 && !storiesStore.hasCompletedInitialFetch) {
-      // No usable cache yet: show the initial skeleton while fetching.
-      loadStories(false);
-    } else if (isCacheStale) {
-      // Keep cached stories visible and refresh them silently.
-      loadStories(true);
-    } else {
-      setLoading(false);
-    }
+    // Refresh silently. Never hide or replace the currently cached stories.
+    loadStories(true);
 
     const channel = supabase.channel('stories-updates').on('postgres_changes', {
       event: '*',
@@ -286,7 +271,8 @@ const StoriesSection: React.FC = () => {
     saveStoriesToLocalStorage(stories);
   }, [stories]);
 
-  useEffect(() => {
+  // Group stories synchronously so cached story cards exist on the first render.
+  const groupedStories = useMemo(() => {
     const grouped = stories.reduce((acc, story) => {
       const existingGroup = acc.find(group => group.userId === story.userId);
 
@@ -312,20 +298,20 @@ const StoriesSection: React.FC = () => {
       b.latestStory.createdAt.getTime() - a.latestStory.createdAt.getTime()
     );
 
-    setGroupedStories(grouped);
+    return grouped;
   }, [stories]);
 
-  const loadStories = async (silent = false) => {
-    // Prevent duplicate requests from remounts, realtime events, and actions.
-    if (storiesStore.isFetching) return;
+  const loadStories = async (_silent = true) => {
+    // Prevent simultaneous requests. If another update arrives during a fetch,
+    // schedule one additional refresh after the current request finishes.
+    if (storiesStore.isFetching) {
+      storiesStore.refreshRequested = true;
+      return;
+    }
 
     storiesStore.isFetching = true;
 
     try {
-      if (!silent && storiesStore.stories.length === 0) {
-        setLoading(true);
-      }
-
       const { data: storiesData, error: storiesError } = await supabase
         .from('stories')
         .select(`
@@ -356,7 +342,6 @@ const StoriesSection: React.FC = () => {
         setStories([]);
         storiesStore.stories = [];
         storiesStore.lastFetchTime = Date.now();
-        storiesStore.hasCompletedInitialFetch = true;
         saveStoriesToLocalStorage([]);
         return;
       }
@@ -397,7 +382,6 @@ const StoriesSection: React.FC = () => {
       setStories(storiesWithProfiles);
       storiesStore.stories = storiesWithProfiles;
       storiesStore.lastFetchTime = Date.now();
-      storiesStore.hasCompletedInitialFetch = true;
       saveStoriesToLocalStorage(storiesWithProfiles);
 
       preloadStoriesMedia(storiesWithProfiles);
@@ -409,8 +393,12 @@ const StoriesSection: React.FC = () => {
       }
     } finally {
       storiesStore.isFetching = false;
-      storiesStore.hasCompletedInitialFetch = true;
-      setLoading(false);
+
+      // Multiple realtime events during one fetch become one follow-up refresh.
+      if (storiesStore.refreshRequested) {
+        storiesStore.refreshRequested = false;
+        void loadStories(true);
+      }
     }
   };
 
@@ -595,18 +583,6 @@ const StoriesSection: React.FC = () => {
       setIsUploading(false);
     }
   };
-
-  if (loading && stories.length === 0) {
-    return (
-      <div className="flex gap-3 px-4 py-3 overflow-x-auto">
-        {[...Array(5)].map((_, i) => (
-          <div key={i} className="flex-shrink-0">
-            <div className="w-[100px] h-[155px] rounded-3xl bg-muted animate-pulse" />
-          </div>
-        ))}
-      </div>
-    );
-  }
 
   return (
     <>
