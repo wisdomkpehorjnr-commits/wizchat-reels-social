@@ -1,95 +1,131 @@
-
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/Logo';
-import OfflineScreen from '@/components/OfflineScreen';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ArrowRight,
-  ChevronLeft,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  User,
-  CheckCircle2,
-  XCircle,
+  Eye, EyeOff, Mail, Lock, User, CheckCircle2, XCircle,
+  ArrowRight, ChevronLeft, MessageCircle, Clapperboard, Users,
 } from 'lucide-react';
+import OfflineScreen from '@/components/OfflineScreen';
 
 type Screen = 'welcome' | 'login' | 'signup';
 
-const roundedFont = {
-  fontFamily:
-    '"Nunito", "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif',
+const WELCOME_SEEN_KEY = 'wizchat_welcome_done';
+
+// Password strength calculator (grey to green)
+const getPasswordStrength = (pwd: string): { score: number; label: string; bar: string; text: string } => {
+  if (!pwd) return { score: 0, label: '', bar: '', text: '' };
+  let score = 0;
+  if (pwd.length >= 8) score++;
+  if (pwd.length >= 12) score++;
+  if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+  if (/\d/.test(pwd)) score++;
+  if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+  if (score <= 2) return { score, label: 'Weak', bar: 'bg-muted-foreground/50', text: 'text-muted-foreground' };
+  if (score <= 3) return { score, label: 'Fair', bar: 'bg-primary/40', text: 'text-primary/80' };
+  if (score <= 4) return { score, label: 'Good', bar: 'bg-primary/70', text: 'text-primary' };
+  return { score, label: 'Strong', bar: 'bg-primary', text: 'text-primary' };
 };
 
-const getPasswordStrength = (password: string) => {
-  if (!password) return { score: 0, label: '' };
+// Soft green shapes behind the glass cards (theme aware: they follow the primary colour)
+const Backdrop = () => (
+  <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+    <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-gradient-to-br from-primary/35 to-primary/5 blur-2xl" />
+    <div className="absolute -right-32 top-1/4 h-96 w-96 rounded-[45%] bg-gradient-to-bl from-primary/25 to-transparent blur-2xl" />
+    <div className="absolute -bottom-36 left-1/4 h-96 w-96 rounded-full bg-gradient-to-tr from-primary/30 to-primary/5 blur-2xl" />
+  </div>
+);
 
-  let score = 0;
-  if (password.length >= 8) score++;
-  if (password.length >= 12) score++;
-  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++;
-  if (/\d/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
+interface GlassFieldProps {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  autoComplete?: string;
+  disabled?: boolean;
+  trailing?: React.ReactNode;
+  state?: 'neutral' | 'valid' | 'invalid';
+}
 
-  if (score <= 2) return { score, label: 'Weak password' };
-  if (score <= 3) return { score, label: 'Fair password' };
-  if (score <= 4) return { score, label: 'Good password' };
-  return { score, label: 'Strong password' };
+// Pill-shaped glass input
+const GlassField = ({
+  id, label, icon, placeholder, value, onChange, type = 'text',
+  autoComplete, disabled, trailing, state = 'neutral',
+}: GlassFieldProps) => {
+  const ring =
+    state === 'valid'
+      ? 'border-primary/50 focus-within:ring-primary/25'
+      : state === 'invalid'
+      ? 'border-destructive/40 focus-within:ring-destructive/20'
+      : 'border-border focus-within:border-primary focus-within:ring-primary/20';
+  const iconColor = state === 'valid' ? 'text-primary' : state === 'invalid' ? 'text-destructive' : 'text-muted-foreground';
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="ml-4 text-sm font-medium text-foreground">{label}</Label>
+      <div className={`flex h-12 items-center gap-2.5 rounded-full border bg-background/60 px-4 backdrop-blur-xl transition-colors focus-within:ring-2 ${ring}`}>
+        <span className={`flex-shrink-0 ${iconColor}`}>{icon}</span>
+        <input
+          id={id}
+          type={type}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          disabled={disabled}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
+        />
+        {trailing}
+      </div>
+    </div>
+  );
 };
 
 const GoogleIcon = () => (
-  <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-    />
+  <svg className="h-5 w-5" viewBox="0 0 24 24">
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
   </svg>
 );
+
+const features = [
+  { icon: MessageCircle, title: 'Chat in real time', text: 'Private and group chats with friends' },
+  { icon: Clapperboard, title: 'Watch and share reels', text: 'Short videos from people you follow' },
+  { icon: Users, title: 'Join topic rooms', text: 'Talk about the things you love' },
+];
 
 const Login = () => {
   const { user, login, signUp, loginWithGoogle, loading } = useAuth();
   const { toast } = useToast();
-
-  const [screen, setScreen] = useState<Screen>('welcome');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
+  const [screen, setScreen] = useState<Screen>(() => {
+    try { return sessionStorage.getItem(WELCOME_SEEN_KEY) ? 'login' : 'welcome'; } catch { return 'welcome'; }
+  });
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [name, setName] = useState('');
-
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
+    const on = () => setIsOffline(false);
+    const off = () => setIsOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
     };
   }, []);
 
@@ -97,493 +133,361 @@ const Login = () => {
   if (isOffline) return <OfflineScreen />;
 
   const passwordStrength = getPasswordStrength(password);
-  const passwordsMatch =
-    confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
-  const handleEmailLogin = async (event: FormEvent) => {
-    event.preventDefault();
+  const goNext = () => {
+    try { sessionStorage.setItem(WELCOME_SEEN_KEY, '1'); } catch {}
+    setScreen('login');
+  };
 
+  const handleEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!email || !password) {
-      toast({
-        title: 'Missing information',
-        description: 'Please fill in all fields.',
-        variant: 'destructive',
-      });
+      toast({ title: "Missing information", description: "Please fill in all fields.", variant: "destructive" });
       return;
     }
-
-    setIsSubmitting(true);
-
+    setIsLoggingIn(true);
     try {
       await login(email, password);
-      toast({
-        title: 'Welcome back!',
-        description: "You've successfully signed in.",
-      });
+      toast({ title: "Welcome back!", description: "You've successfully signed in." });
     } catch (error: any) {
-      toast({
-        title: 'Login failed',
-        description: error.message || 'Please check your credentials.',
-        variant: 'destructive',
-      });
+      toast({ title: "Login failed", description: error.message || "Please check your credentials.", variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
+      setIsLoggingIn(false);
     }
   };
 
-  const handleEmailSignUp = async (event: FormEvent) => {
-    event.preventDefault();
-
+  const handleEmailSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!email || !password || !confirmPassword) {
-      toast({
-        title: 'Missing information',
-        description: 'Please fill in all fields.',
-        variant: 'destructive',
-      });
+      toast({ title: "Missing information", description: "Please fill in all fields.", variant: "destructive" });
       return;
     }
-
     if (password !== confirmPassword) {
-      toast({
-        title: 'Password mismatch',
-        description: 'Passwords do not match.',
-        variant: 'destructive',
-      });
+      toast({ title: "Password mismatch", description: "Passwords do not match.", variant: "destructive" });
       return;
     }
-
-    setIsSubmitting(true);
-
+    setIsLoggingIn(true);
     try {
       await signUp(email, password, name || undefined);
-      toast({
-        title: 'Account created!',
-        description: 'Please check your email to verify your account.',
-      });
+      toast({ title: "Account created!", description: "Please check your email to verify your account." });
     } catch (error: any) {
-      toast({
-        title: 'Sign up failed',
-        description: error.message || 'Please try again.',
-        variant: 'destructive',
-      });
+      toast({ title: "Sign up failed", description: error.message || "Please try again.", variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
+      setIsLoggingIn(false);
     }
   };
 
   const handleGoogleLogin = async () => {
-    setIsSubmitting(true);
-
+    setIsLoggingIn(true);
     try {
       await loginWithGoogle();
     } catch (error: any) {
-      toast({
-        title: 'Google login failed',
-        description: error.message || 'Please try again.',
-        variant: 'destructive',
-      });
+      toast({ title: "Google login failed", description: error.message || "Please try again.", variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
+      setIsLoggingIn(false);
     }
   };
 
-  const openAuth = (nextScreen: 'login' | 'signup') => {
-    setScreen(nextScreen);
-    setShowPassword(false);
-    setShowConfirm(false);
+  const handleForgotPassword = () => {
+    toast({ title: "Password reset", description: "Password reset is coming soon. Please contact support if you're locked out." });
   };
 
-  const inputShell =
-    'relative flex items-center rounded-full border border-border/70 bg-background/60 backdrop-blur-md transition-colors duration-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10';
-
-  const inputClass =
-    'h-12 rounded-full border-0 bg-transparent pl-11 pr-11 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0';
-
   const primaryButton =
-    'h-13 w-full rounded-full bg-primary font-semibold text-primary-foreground shadow-md shadow-primary/15 transition-colors duration-200 hover:bg-primary/90 active:scale-[0.99] disabled:opacity-50';
+    'flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-colors hover:bg-primary/90 active:scale-[0.99] disabled:opacity-50';
+  const glassButton =
+    'flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border bg-background/60 text-sm font-semibold text-foreground backdrop-blur-xl transition-colors hover:bg-accent disabled:opacity-50';
+  const glassCard =
+    'rounded-[2rem] border border-border/50 bg-card/55 p-5 shadow-xl backdrop-blur-2xl sm:p-6';
+
+  const eyeButton = (shown: boolean, toggle: () => void, label: string) => (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={label}
+      className="flex-shrink-0 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+    </button>
+  );
+
+  const spinner = (text: string) => (
+    <span className="flex items-center gap-2">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+      {text}
+    </span>
+  );
 
   return (
-    <main
-      className="relative min-h-[100svh] w-full overflow-x-hidden bg-background text-foreground"
-      style={roundedFont}
-    >
-      {/* Minimal glass atmosphere */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full border border-primary/10 bg-primary/[0.07] blur-2xl" />
-        <div className="absolute -bottom-40 -left-32 h-96 w-96 rounded-full border border-primary/10 bg-primary/[0.06] blur-2xl" />
-      </div>
+    <div className="relative min-h-[100dvh] overflow-hidden bg-background">
+      <Backdrop />
 
-      <div className="relative z-10 flex min-h-[100svh] w-full flex-col">
-        {/* WELCOME PAGE */}
-        {screen === 'welcome' && (
-          <section className="flex min-h-[100svh] flex-1 flex-col items-center justify-between px-6 py-10 sm:px-10 sm:py-12">
-            <div className="flex items-center gap-3">
-              <Logo size="lg" />
-              <div>
-                <p className="text-xl font-extrabold tracking-tight text-primary">
-                  WizChat
-                </p>
-                <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
-                  CONNECT. SHARE. DISCOVER.
-                </p>
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <AnimatePresence mode="wait">
+          {/* ---------- Welcome ---------- */}
+          {screen === 'welcome' && (
+            <motion.div
+              key="welcome"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3 }}
+              className="flex flex-1 flex-col justify-between"
+            >
+              <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+                <div className="rounded-full border border-border/50 bg-card/60 p-3 shadow-xl backdrop-blur-2xl">
+                  <Logo size="xl" />
+                </div>
+                <h1 className="mt-6 text-3xl font-bold tracking-tight text-foreground">Welcome to WizChat</h1>
+                <p className="mt-2 text-sm font-medium text-muted-foreground">Connect. Share. Discover.</p>
+
+                <div className={`${glassCard} mt-8 w-full space-y-4 text-left`}>
+                  {features.map(({ icon: Icon, title, text }) => (
+                    <div key={title} className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground">{title}</p>
+                        <p className="text-xs text-muted-foreground">{text}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <div className="flex w-full max-w-2xl flex-1 flex-col items-center justify-center py-12 text-center">
-              {/* Simple glass logo treatment */}
-              <div className="mb-10 flex h-32 w-32 items-center justify-center rounded-[2.5rem] border border-primary/20 bg-background/35 shadow-xl shadow-primary/10 backdrop-blur-xl sm:h-36 sm:w-36">
-                <Logo size="xl" />
-              </div>
-
-              <p className="mb-4 text-xs font-bold uppercase tracking-[0.24em] text-primary">
-                Your world, connected
-              </p>
-
-              <h1
-                className="max-w-xl text-5xl font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-6xl md:text-7xl"
-                style={roundedFont}
-              >
-                Welcome to
-                <span className="mt-2 block text-primary">WizChat.</span>
-              </h1>
-
-              <p className="mt-6 max-w-md text-base leading-7 text-muted-foreground sm:text-lg">
-                Share moments, connect with friends and discover conversations
-                that bring people closer.
-              </p>
-            </div>
-
-            <div className="w-full max-w-md space-y-4">
-              <Button
-                type="button"
-                onClick={() => openAuth('login')}
-                className={primaryButton}
-              >
-                Next
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-
-              <button
-                type="button"
-                onClick={() => openAuth('signup')}
-                className="w-full rounded-full py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
-              >
-                New to WizChat? Create an account
+              <button type="button" onClick={goNext} className={primaryButton}>
+                <span className="flex items-center gap-2">
+                  Next
+                  <ArrowRight className="h-4 w-4" />
+                </span>
               </button>
-            </div>
-          </section>
-        )}
+            </motion.div>
+          )}
 
-        {/* LOGIN / SIGNUP PAGE */}
-        {(screen === 'login' || screen === 'signup') && (
-          <section className="flex min-h-[100svh] flex-1 flex-col px-6 py-7 sm:px-10 sm:py-10">
-            <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+          {/* ---------- Sign in ---------- */}
+          {screen === 'login' && (
+            <motion.div
+              key="login"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3 }}
+              className="flex flex-1 flex-col"
+            >
               <div className="flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => setScreen('welcome')}
-                  disabled={isSubmitting}
                   aria-label="Back to welcome"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/50 text-primary backdrop-blur-md transition-colors hover:bg-primary/10 disabled:opacity-50"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border/50 bg-card/60 text-foreground backdrop-blur-xl transition-colors hover:bg-accent"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
-
-                <div className="flex items-center gap-2">
-                  <Logo size="sm" />
-                  <span className="font-extrabold tracking-tight text-primary">
-                    WizChat
-                  </span>
-                </div>
+                <Logo size="md" className="border border-border/50" />
               </div>
 
-              <div className="mx-auto my-auto w-full max-w-md py-10">
-                <div className="mb-8">
-                  <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-                    {screen === 'login' ? 'Good to see you again' : 'Join the community'}
-                  </p>
+              <div className="mt-8">
+                <h1 className="text-3xl font-bold tracking-tight text-foreground">Welcome back</h1>
+                <p className="mt-1 text-sm text-muted-foreground">Sign in to continue to your account</p>
+              </div>
 
-                  <h1
-                    className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl"
-                    style={roundedFont}
-                  >
-                    {screen === 'login' ? 'Welcome back.' : 'Create account.'}
-                  </h1>
+              <div className={`${glassCard} mt-6`}>
+                <form onSubmit={handleEmailLogin} className="space-y-4">
+                  <GlassField
+                    id="email"
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    icon={<Mail className="h-4 w-4" />}
+                    placeholder="name@example.com"
+                    value={email}
+                    onChange={setEmail}
+                    disabled={isLoggingIn}
+                  />
+                  <div>
+                    <GlassField
+                      id="password"
+                      label="Password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      icon={<Lock className="h-4 w-4" />}
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={setPassword}
+                      disabled={isLoggingIn}
+                      trailing={eyeButton(showPassword, () => setShowPassword(!showPassword), showPassword ? 'Hide password' : 'Show password')}
+                    />
+                    <div className="mt-2 flex justify-end pr-3">
+                      <button type="button" onClick={handleForgotPassword} className="text-xs font-semibold text-primary hover:underline">
+                        Forgot password?
+                      </button>
+                    </div>
+                  </div>
 
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
-                    {screen === 'login'
-                      ? 'Sign in to continue your conversations.'
-                      : 'A few details and you are ready to connect.'}
-                  </p>
+                  <button type="submit" disabled={isLoggingIn || !email || !password} className={primaryButton}>
+                    {isLoggingIn ? spinner('Signing in...') : (
+                      <span className="flex items-center gap-2">
+                        Sign In
+                        <ArrowRight className="h-4 w-4" />
+                      </span>
+                    )}
+                  </button>
+                </form>
+
+                <div className="my-5 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-border" />
+                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">or continue with</span>
+                  <span className="h-px flex-1 bg-border" />
                 </div>
 
-                {screen === 'login' ? (
-                  <form onSubmit={handleEmailLogin} className="space-y-5">
-                    <div className="space-y-2">
-                      <Label htmlFor="email" className="ml-1 text-sm font-semibold">
-                        Email address
-                      </Label>
-
-                      <div className={inputShell}>
-                        <Mail className="absolute left-4 h-5 w-5 text-primary/70" />
-                        <Input
-                          id="email"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="name@example.com"
-                          value={email}
-                          onChange={(event) => setEmail(event.target.value)}
-                          disabled={isSubmitting}
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="password" className="ml-1 text-sm font-semibold">
-                        Password
-                      </Label>
-
-                      <div className={inputShell}>
-                        <Lock className="absolute left-4 h-5 w-5 text-primary/70" />
-                        <Input
-                          id="password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          placeholder="Enter your password"
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          disabled={isSubmitting}
-                          className={inputClass}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-4 text-muted-foreground hover:text-primary"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <Button
-                      type="submit"
-                      disabled={isSubmitting || !email || !password}
-                      className={primaryButton}
-                    >
-                      {isSubmitting ? 'Signing in...' : 'Sign in'}
-                      {!isSubmitting && <ArrowRight className="ml-2 h-5 w-5" />}
-                    </Button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleEmailSignUp} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-name" className="ml-1 text-sm font-semibold">
-                        Full name
-                      </Label>
-
-                      <div className={inputShell}>
-                        <User className="absolute left-4 h-5 w-5 text-primary/70" />
-                        <Input
-                          id="signup-name"
-                          type="text"
-                          autoComplete="name"
-                          placeholder="Your name (optional)"
-                          value={name}
-                          onChange={(event) => setName(event.target.value)}
-                          disabled={isSubmitting}
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-email" className="ml-1 text-sm font-semibold">
-                        Email address
-                      </Label>
-
-                      <div className={inputShell}>
-                        <Mail className="absolute left-4 h-5 w-5 text-primary/70" />
-                        <Input
-                          id="signup-email"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="name@example.com"
-                          value={email}
-                          onChange={(event) => setEmail(event.target.value)}
-                          disabled={isSubmitting}
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-password" className="ml-1 text-sm font-semibold">
-                        Password
-                      </Label>
-
-                      <div className={inputShell}>
-                        <Lock className="absolute left-4 h-5 w-5 text-primary/70" />
-                        <Input
-                          id="signup-password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          placeholder="Create a password"
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          disabled={isSubmitting}
-                          className={inputClass}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-4 text-muted-foreground hover:text-primary"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </button>
-                      </div>
-
-                      {password.length > 0 && (
-                        <div className="space-y-2 px-1 pt-1">
-                          <div className="flex h-1.5 gap-1.5">
-                            {[1, 2, 3, 4, 5].map((item) => (
-                              <div
-                                key={item}
-                                className={`flex-1 rounded-full ${
-                                  item <= passwordStrength.score
-                                    ? 'bg-primary'
-                                    : 'bg-muted'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <p className="text-xs font-semibold text-primary">
-                            {passwordStrength.label}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="confirm-password" className="ml-1 text-sm font-semibold">
-                        Confirm password
-                      </Label>
-
-                      <div className={inputShell}>
-                        <Lock className="absolute left-4 h-5 w-5 text-primary/70" />
-                        <Input
-                          id="confirm-password"
-                          type={showConfirm ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          placeholder="Enter your password again"
-                          value={confirmPassword}
-                          onChange={(event) => setConfirmPassword(event.target.value)}
-                          disabled={isSubmitting}
-                          className={inputClass}
-                        />
-
-                        <div className="absolute right-4 flex items-center gap-2">
-                          {confirmPassword.length > 0 && (
-                            <span className="text-primary">
-                              {passwordsMatch ? (
-                                <CheckCircle2 className="h-4 w-4" />
-                              ) : (
-                                <XCircle className="h-4 w-4 text-muted-foreground" />
-                              )}
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirm(!showConfirm)}
-                            aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                            className="text-muted-foreground hover:text-primary"
-                          >
-                            {showConfirm ? (
-                              <EyeOff className="h-5 w-5" />
-                            ) : (
-                              <Eye className="h-5 w-5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Button
-                      type="submit"
-                      disabled={
-                        isSubmitting ||
-                        !email ||
-                        !password ||
-                        !confirmPassword ||
-                        !passwordsMatch
-                      }
-                      className={primaryButton}
-                    >
-                      {isSubmitting ? 'Creating account...' : 'Create account'}
-                      {!isSubmitting && <ArrowRight className="ml-2 h-5 w-5" />}
-                    </Button>
-                  </form>
-                )}
-
-                <div className="my-7 flex items-center gap-4">
-                  <div className="h-px flex-1 bg-border" />
-                  <span className="text-[11px] font-bold tracking-[0.16em] text-muted-foreground">
-                    OR CONTINUE WITH
-                  </span>
-                  <div className="h-px flex-1 bg-border" />
-                </div>
-
-                <Button
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  disabled={isSubmitting}
-                  variant="outline"
-                  className="h-12 w-full rounded-full border-border/70 bg-background/50 font-semibold backdrop-blur-md transition-colors hover:border-primary/40 hover:bg-primary/5"
-                >
+                <button type="button" onClick={handleGoogleLogin} disabled={isLoggingIn} className={glassButton}>
                   <GoogleIcon />
-                  <span className="ml-3">Continue with Google</span>
-                </Button>
-
-                <div className="mt-7 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    {screen === 'login'
-                      ? "Don't have an account?"
-                      : 'Already have an account?'}{' '}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openAuth(screen === 'login' ? 'signup' : 'login')
-                      }
-                      disabled={isSubmitting}
-                      className="font-bold text-primary hover:underline"
-                    >
-                      {screen === 'login' ? 'Sign up' : 'Sign in'}
-                    </button>
-                  </p>
-                </div>
+                  Google
+                </button>
               </div>
 
-              <p className="pb-3 text-center text-xs text-muted-foreground">
-                © {new Date().getFullYear()} WizChat
+              <p className="mt-auto pt-8 text-center text-sm text-muted-foreground">
+                Don't have an account?{' '}
+                <button type="button" onClick={() => setScreen('signup')} className="font-bold text-primary hover:underline">
+                  Create account
+                </button>
               </p>
-            </div>
-          </section>
-        )}
+            </motion.div>
+          )}
+
+          {/* ---------- Sign up ---------- */}
+          {screen === 'signup' && (
+            <motion.div
+              key="signup"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3 }}
+              className="flex flex-1 flex-col"
+            >
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setScreen('login')}
+                  aria-label="Back to sign in"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-border/50 bg-card/60 text-foreground backdrop-blur-xl transition-colors hover:bg-accent"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <Logo size="md" className="border border-border/50" />
+              </div>
+
+              <div className="mt-8">
+                <h1 className="text-3xl font-bold tracking-tight text-foreground">Create account</h1>
+                <p className="mt-1 text-sm text-muted-foreground">Join WizChat to connect with friends</p>
+              </div>
+
+              <div className={`${glassCard} mt-6`}>
+                <form onSubmit={handleEmailSignUp} className="space-y-4">
+                  <GlassField
+                    id="signup-name"
+                    label="Name"
+                    autoComplete="name"
+                    icon={<User className="h-4 w-4" />}
+                    placeholder="Your name (optional)"
+                    value={name}
+                    onChange={setName}
+                    disabled={isLoggingIn}
+                  />
+                  <GlassField
+                    id="signup-email"
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    icon={<Mail className="h-4 w-4" />}
+                    placeholder="name@example.com"
+                    value={email}
+                    onChange={setEmail}
+                    disabled={isLoggingIn}
+                  />
+                  <div>
+                    <GlassField
+                      id="signup-password"
+                      label="Password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      icon={<Lock className="h-4 w-4" />}
+                      placeholder="Create a strong password"
+                      value={password}
+                      onChange={setPassword}
+                      disabled={isLoggingIn}
+                      trailing={eyeButton(showPassword, () => setShowPassword(!showPassword), showPassword ? 'Hide password' : 'Show password')}
+                    />
+                    {password.length > 0 && (
+                      <div className="space-y-1.5 px-3 pt-2">
+                        <div className="flex h-1.5 gap-1.5">
+                          {[1, 2, 3, 4, 5].map((i) => (
+                            <div
+                              key={i}
+                              className={`flex-1 rounded-full transition-colors duration-300 ${i <= passwordStrength.score ? passwordStrength.bar : 'bg-muted'}`}
+                            />
+                          ))}
+                        </div>
+                        <p className={`text-xs font-medium ${passwordStrength.text}`}>{passwordStrength.label}</p>
+                      </div>
+                    )}
+                  </div>
+                  <GlassField
+                    id="confirm-password"
+                    label="Confirm Password"
+                    type={showConfirm ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    icon={<Lock className="h-4 w-4" />}
+                    placeholder="Confirm your password"
+                    value={confirmPassword}
+                    onChange={setConfirmPassword}
+                    disabled={isLoggingIn}
+                    state={confirmPassword.length === 0 ? 'neutral' : passwordsMatch ? 'valid' : 'invalid'}
+                    trailing={
+                      <span className="flex items-center gap-1">
+                        {confirmPassword.length > 0 && (
+                          <span className={passwordsMatch ? 'text-primary' : 'text-destructive'}>
+                            {passwordsMatch ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                          </span>
+                        )}
+                        {eyeButton(showConfirm, () => setShowConfirm(!showConfirm), showConfirm ? 'Hide password' : 'Show password')}
+                      </span>
+                    }
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={isLoggingIn || !email || !password || !confirmPassword || !passwordsMatch}
+                    className={primaryButton}
+                  >
+                    {isLoggingIn ? spinner('Creating account...') : 'Create Account'}
+                  </button>
+                </form>
+
+                <div className="my-5 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-border" />
+                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">or sign up with</span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+
+                <button type="button" onClick={handleGoogleLogin} disabled={isLoggingIn} className={glassButton}>
+                  <GoogleIcon />
+                  Google
+                </button>
+              </div>
+
+              <p className="mt-auto pt-8 text-center text-sm text-muted-foreground">
+                Already have an account?{' '}
+                <button type="button" onClick={() => setScreen('login')} className="font-bold text-primary hover:underline">
+                  Sign in
+                </button>
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-    </main>
+    </div>
   );
 };
 
