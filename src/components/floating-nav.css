@@ -19,12 +19,41 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* Inactive icons: grey */
+/* Inactive icons: stronger, clearly visible grey */
 .wizchat-floating-nav-muted-icon {
-  color: #B8B8B8 !important;
+  color: #777777 !important;
 }
 
 /* Active icons: white */
 .wizchat-floating-nav-active-icon {
+  color: #FFFFFF !important;
+}
+
+/* Inactive labels: match the stronger grey */
+.wizchat-floating-nav-surface nav[aria-label="Main navigation"] a:not([aria-current="page"]) span {
+  color: #777777 !important;
+}
+
+/* Ultra theme: inactive icons remain visible against black */
+.ultra .wizchat-floating-nav-muted-icon {
+  color: #A3A3A3 !important;
+}
+
+/* Ultra theme: inactive labels */
+.ultra .wizchat-floating-nav-surface nav[aria-label="Main navigation"] a:not([aria-current="page"]) span {
+  color: #A3A3A3 !important;
+}
+
+/* Ultra theme: selected tab becomes a black bubble */
+.ultra .wizchat-floating-nav-surface nav[aria-label="Main navigation"] a[aria-current="page"] {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Keep selected Ultra icon and label white */
+.ultra .wizchat-floating-nav-surface nav[aria-label="Main navigation"] a[aria-current="page"] svg,
+.ultra .wizchat-floating-nav-surface nav[aria-label="Main navigation"] a[aria-current="page"] span {
   color: #FFFFFF !important;
 }
