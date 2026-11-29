@@ -1,4 +1,3 @@
-
 import VerifiedBadge from '@/components/VerifiedBadge';
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
@@ -36,6 +35,7 @@ const initializeStoriesFromLocalStorage = () => {
 
   try {
     const cached = localStorage.getItem(STORIES_CACHE_KEY);
+
     if (cached) {
       const parsed = JSON.parse(cached);
 
@@ -209,8 +209,8 @@ const StoryThumb: React.FC<{ src: string; name: string }> = ({ src, name }) => {
 
   if (err) {
     return (
-      <div className="w-full h-full bg-primary/15 flex flex-col items-center justify-center">
-        <WifiOff className="w-5 h-5 text-primary" />
+      <div className="w-full h-full bg-muted flex flex-col items-center justify-center">
+        <WifiOff className="w-5 h-5 text-muted-foreground" />
       </div>
     );
   }
@@ -603,14 +603,12 @@ const StoriesSection: React.FC = () => {
               className="absolute inset-0 w-full h-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/30 via-primary/10 to-muted flex items-center justify-center">
+            <div className="absolute inset-0 bg-muted flex items-center justify-center">
               <span className="text-4xl font-semibold text-foreground">
                 {user?.name?.charAt(0) || 'Y'}
               </span>
             </div>
           )}
-
-          <div className="absolute inset-0 bg-gradient-to-t from-primary/95 via-primary/25 to-transparent [.ultra_&]:from-black/95 [.ultra_&]:via-black/25" />
 
           {/* Bold profile photo ring */}
           <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[5px] border-white ring-[3px] ring-primary overflow-hidden bg-card shadow-lg">
@@ -628,7 +626,7 @@ const StoriesSection: React.FC = () => {
           </div>
 
           <div className="absolute bottom-3 left-0 right-0 flex flex-col items-center gap-1">
-            <span className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center border-[3px] border-white shadow-lg">
+            <span className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center border-[3px] border-white shadow-lg [.ultra_&]:bg-black [.ultra_&]:text-white">
               <Plus className="w-5 h-5 text-white" strokeWidth={3} />
             </span>
             <span className="text-white text-xs font-semibold drop-shadow-md">
@@ -663,15 +661,12 @@ const StoriesSection: React.FC = () => {
                 />
               )
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/95 via-primary/70 to-primary/40 flex items-center justify-center p-3 [.ultra_&]:from-black [.ultra_&]:via-black/85 [.ultra_&]:to-primary/60">
-                <p className="text-white text-sm font-semibold text-center line-clamp-5">
+              <div className="absolute inset-0 bg-muted flex items-center justify-center p-3">
+                <p className="text-foreground text-sm font-semibold text-center line-clamp-5">
                   {storyGroup.latestStory.content || storyGroup.user.name}
                 </p>
               </div>
             )}
-
-            {/* Dark theme uses primary, Ultra alone uses black */}
-            <div className="absolute inset-0 bg-gradient-to-t from-primary/95 via-primary/15 to-transparent pointer-events-none [.ultra_&]:from-black/95 [.ultra_&]:via-black/15" />
 
             {/* Bold profile photo ring */}
             <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[5px] border-white ring-[3px] ring-primary overflow-hidden bg-card shadow-lg">
