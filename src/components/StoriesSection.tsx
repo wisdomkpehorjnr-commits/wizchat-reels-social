@@ -1,3 +1,4 @@
+
 import VerifiedBadge from '@/components/VerifiedBadge';
 import React, { useState, useEffect, useRef } from 'react';
 import { Card } from '@/components/ui/card';
@@ -37,7 +38,7 @@ const storiesStore = {
 // Initialize from localStorage on module load
 const initializeStoriesFromLocalStorage = () => {
   if (storiesStore.hasInitialized) return;
-  
+
   try {
     const cached = localStorage.getItem(STORIES_CACHE_KEY);
     if (cached) {
@@ -233,7 +234,7 @@ const StoryThumb: React.FC<{ src: string; name: string }> = ({ src, name }) => {
 const StoriesSection: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  
+
   // Use persistent store as initial state - INSTANT display
   const [stories, setStories] = useState<Story[]>(storiesStore.stories);
   const [groupedStories, setGroupedStories] = useState<GroupedStory[]>([]);
@@ -247,7 +248,7 @@ const StoriesSection: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [viewingStories, setViewingStories] = useState<Story[] | null>(null);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
-  
+
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -314,7 +315,7 @@ const StoriesSection: React.FC = () => {
       if (!silent) {
         setLoading(true);
       }
-      
+
       console.log('Loading stories...');
       const { data: storiesData, error: storiesError } = await supabase.from('stories').select(`
           *,
@@ -437,7 +438,7 @@ const StoriesSection: React.FC = () => {
               .eq('story_id', story.id)
               .eq('user_id', currentUser.id)
               .maybeSingle();
-            
+
             if (!existing) {
               await supabase.from('story_views').insert({
                 story_id: story.id,
@@ -571,7 +572,7 @@ const StoriesSection: React.FC = () => {
 
   return (
     <>
-      <div className="flex gap-4 p-4 overflow-x-auto bg-background/50 backdrop-blur-sm border-b border-green-500/30">
+      <div className="flex gap-4 p-4 overflow-x-auto bg-background/50 backdrop-blur-sm">
         {/* Add Story Button */}
         <div className="flex-shrink-0 text-center">
           <Button variant="outline" size="lg" className="w-16 h-16 rounded-full p-0 backdrop-blur-sm bg-card border-green-500/50 hover:bg-muted/50 your-story-ring" onClick={() => setShowCreateDialog(true)}>
@@ -585,7 +586,7 @@ const StoriesSection: React.FC = () => {
           <div key={storyGroup.userId} className="flex-shrink-0 text-center cursor-pointer" onClick={() => viewStoryGroup(storyGroup)}>
             <div className="relative">
               <div className="story-ring w-16 h-16 rounded-full p-0.5 bg-primary overflow-hidden">
-              {storyGroup.latestStory.mediaUrl ? (
+                {storyGroup.latestStory.mediaUrl ? (
                   storyGroup.latestStory.mediaType === 'image' ? (
                     <StoryThumb src={storyGroup.latestStory.mediaUrl} name={storyGroup.user.name} />
                   ) : (
@@ -599,7 +600,7 @@ const StoriesSection: React.FC = () => {
                   </div>
                 )}
               </div>
-              
+
               {/* Unwatched dot indicator */}
               {hasUnwatchedStory(storyGroup) && (
                 <div className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-primary border-2 border-background" />
