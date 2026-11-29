@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import OptimizedReelPlayer from './OptimizedReelPlayer';
 import MoreBottomSheet from './MoreBottomSheet';
@@ -13,7 +14,7 @@ import {
   MessageCircle,
   Send,
   Repeat2,
-  Phone,
+  Ellipsis,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -1032,7 +1033,7 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                   </span>
                 </div>
 
-                {/* Comments */}
+                {/* Comments - rounded rectangle */}
                 <div className="flex flex-col items-center gap-0.5">
                   <motion.button
                     type="button"
@@ -1042,12 +1043,12 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                       setCommentsOpenFor(p.id);
                     }}
                     whileTap={{ scale: 0.86 }}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="flex h-10 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-white shadow-lg drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <span className="relative flex h-7 w-7 items-center justify-center">
                       <MessageCircle
                         className="h-7 w-7 fill-white text-white"
-                        strokeWidth={2.2}
+                        strokeWidth={2.4}
                       />
                       <span className="absolute top-[9px] text-[10px] font-black leading-none tracking-[1px] text-black">
                         •••
@@ -1090,7 +1091,7 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                   </span>
                 </div>
 
-                {/* Native share */}
+                {/* Native share - same Send icon, smoother button */}
                 <motion.button
                   type="button"
                   aria-label="Share reel"
@@ -1099,11 +1100,11 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                     handleShare(p);
                   }}
                   whileTap={{ scale: 0.86 }}
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="flex h-10 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-white shadow-lg drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <Send
-                    className="h-8 w-8 fill-white text-white"
-                    strokeWidth={2.8}
+                    className="h-7 w-7 fill-white text-white"
+                    strokeWidth={2.4}
                   />
                 </motion.button>
 
@@ -1116,18 +1117,15 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                     handleWhatsAppShare(p);
                   }}
                   whileTap={{ scale: 0.86 }}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#25D366] shadow-lg transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#25D366] text-white shadow-lg transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  <span className="relative flex h-7 w-7 items-center justify-center">
-                    <MessageCircle
-                      className="h-7 w-7 fill-white text-white"
-                      strokeWidth={2}
-                    />
-                    <Phone
-                      className="absolute h-3.5 w-3.5 -rotate-[25deg] text-[#168B45]"
-                      strokeWidth={3.2}
-                    />
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    className="h-[25px] w-[25px] fill-current"
+                  >
+                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967c-.273-.099-.471-.148-.67.15c-.197.297-.767.966-.94 1.164c-.173.199-.347.223-.644.075c-.297-.15-1.255-.463-2.39-1.475c-.883-.788-1.48-1.761-1.653-2.059c-.173-.297-.018-.458.13-.606c.134-.133.298-.347.446-.52s.198-.298.298-.497c.099-.198.05-.371-.025-.52s-.669-1.612-.916-2.207c-.242-.579-.487-.5-.669-.51a13 13 0 0 0-.57-.01c-.198 0-.52.074-.792.372c-.272.297-1.04 1.016-1.04 2.479c0 1.462 1.065 2.875 1.213 3.074s2.096 3.2 5.077 4.487c.709.306 1.262.489 1.694.625c.712.227 1.36.195 1.871.118c.571-.085 1.758-.719 2.006-1.413s.248-1.289.173-1.413c-.074-.124-.272-.347-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214l-3.741.982l.998-3.648l-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884c2.64 0 5.122 1.03 6.988 2.898a9.82 9.82 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884" />
+                  </svg>
                 </motion.button>
 
                 {/* More options */}
@@ -1141,11 +1139,10 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                   whileTap={{ scale: 0.86 }}
                   className="flex h-9 w-10 items-center justify-center rounded-full text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
-                  <span className="flex flex-col items-center justify-center gap-[3px]">
-                    <span className="h-[5px] w-[5px] rounded-full bg-white" />
-                    <span className="h-[5px] w-[5px] rounded-full bg-white" />
-                    <span className="h-[5px] w-[5px] rounded-full bg-white" />
-                  </span>
+                  <Ellipsis
+                    className="h-8 w-8 fill-white text-white"
+                    strokeWidth={3.5}
+                  />
                 </motion.button>
               </div>
             </div>
