@@ -11,7 +11,6 @@ import { useMediaOptimization } from '@/hooks/useMediaOptimization';
 import {
   WifiOff,
   Heart,
-  MessageCircle,
   Send,
   Repeat2,
   Ellipsis,
@@ -1033,7 +1032,7 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                   </span>
                 </div>
 
-                {/* Comments - rounded rectangle */}
+                {/* Comments - custom solid rounded-rectangle icon */}
                 <div className="flex flex-col items-center gap-0.5">
                   <motion.button
                     type="button"
@@ -1043,17 +1042,24 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                       setCommentsOpenFor(p.id);
                     }}
                     whileTap={{ scale: 0.86 }}
-                    className="flex h-10 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-white shadow-lg drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="flex h-10 w-12 items-center justify-center rounded-none bg-transparent text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    <span className="relative flex h-7 w-7 items-center justify-center">
-                      <MessageCircle
-                        className="h-7 w-7 fill-white text-white"
-                        strokeWidth={2.4}
+                    <svg
+                      viewBox="0 0 28 24"
+                      aria-hidden="true"
+                      className="h-[25px] w-[30px]"
+                    >
+                      <path
+                        d="M6.25 2.75h15.5A4.25 4.25 0 0 1 26 7v7.25a4.25 4.25 0 0 1-4.25 4.25h-7.1l-5.1 3.1c-.75.46-1.7-.08-1.7-.96V18.5A4.25 4.25 0 0 1 2 14.25V7a4.25 4.25 0 0 1 4.25-4.25Z"
+                        fill="white"
+                        stroke="white"
+                        strokeWidth="1.1"
+                        strokeLinejoin="round"
                       />
-                      <span className="absolute top-[9px] text-[10px] font-black leading-none tracking-[1px] text-black">
-                        •••
-                      </span>
-                    </span>
+                      <circle cx="9" cy="10.8" r="1.35" fill="black" />
+                      <circle cx="14" cy="10.8" r="1.35" fill="black" />
+                      <circle cx="19" cy="10.8" r="1.35" fill="black" />
+                    </svg>
                   </motion.button>
 
                   <span className="text-[12px] font-extrabold leading-tight text-white [text-shadow:0_2px_5px_rgba(0,0,0,0.9)]">
@@ -1091,7 +1097,7 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                   </span>
                 </div>
 
-                {/* Native share - same Send icon, smoother button */}
+                {/* Native share - same Send icon with smoother rounded strokes */}
                 <motion.button
                   type="button"
                   aria-label="Share reel"
@@ -1100,11 +1106,13 @@ export const ReelsFeed: React.FC<ReelsFeedProps> = ({
                     handleShare(p);
                   }}
                   whileTap={{ scale: 0.86 }}
-                  className="flex h-10 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-white shadow-lg drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="flex h-10 w-10 items-center justify-center rounded-none bg-transparent text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.85)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <Send
-                    className="h-7 w-7 fill-white text-white"
-                    strokeWidth={2.4}
+                    className="h-8 w-8 fill-white text-white"
+                    strokeWidth={2.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
                 </motion.button>
 
