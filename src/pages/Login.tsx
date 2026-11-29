@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -7,36 +8,74 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import Logo from '@/components/Logo';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, Mail, Lock, User, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  User,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  ChevronLeft,
+  MessageCircle,
+  UsersRound,
+  Sparkles,
+  ShieldCheck,
+} from 'lucide-react';
 import OfflineScreen from '@/components/OfflineScreen';
 
-type Screen = 'login' | 'signup';
+type Screen = 'welcome' | 'login' | 'signup';
 
-// Password strength calculator
-const getPasswordStrength = (pwd: string): { score: number; label: string; color: string } => {
-  if (!pwd) return { score: 0, label: '', color: '' };
+const getPasswordStrength = (pwd: string) => {
+  if (!pwd) return { score: 0, label: '' };
+
   let score = 0;
   if (pwd.length >= 8) score++;
   if (pwd.length >= 12) score++;
   if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
   if (/\d/.test(pwd)) score++;
   if (/[^A-Za-z0-9]/.test(pwd)) score++;
-  
-  if (score <= 2) return { score, label: 'Weak', color: 'bg-destructive' };
-  if (score <= 3) return { score, label: 'Fair', color: 'bg-orange-500' };
-  if (score <= 4) return { score, label: 'Good', color: 'bg-yellow-500' };
-  return { score, label: 'Strong', color: 'bg-green-500' };
+
+  if (score <= 2) return { score, label: 'Weak password' };
+  if (score <= 3) return { score, label: 'Fair password' };
+  if (score <= 4) return { score, label: 'Good password' };
+  return { score, label: 'Strong password' };
 };
+
+const GoogleIcon = () => (
+  <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+    />
+  </svg>
+);
 
 const Login = () => {
   const { user, login, signUp, loginWithGoogle, loading } = useAuth();
   const { toast } = useToast();
-  const [screen, setScreen] = useState<Screen>('login');
+
+  const [screen, setScreen] = useState<Screen>('welcome');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [name, setName] = useState('');
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -44,8 +83,10 @@ const Login = () => {
   useEffect(() => {
     const on = () => setIsOffline(false);
     const off = () => setIsOffline(true);
+
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
+
     return () => {
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);
@@ -56,20 +97,35 @@ const Login = () => {
   if (isOffline) return <OfflineScreen />;
 
   const passwordStrength = getPasswordStrength(password);
-  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!email || !password) {
-      toast({ title: "Missing information", description: "Please fill in all fields.", variant: "destructive" });
+      toast({
+        title: 'Missing information',
+        description: 'Please fill in all fields.',
+        variant: 'destructive',
+      });
       return;
     }
+
     setIsLoggingIn(true);
+
     try {
       await login(email, password);
-      toast({ title: "Welcome back!", description: "You've successfully signed in." });
+      toast({
+        title: 'Welcome back!',
+        description: "You've successfully signed in.",
+      });
     } catch (error: any) {
-      toast({ title: "Login failed", description: error.message || "Please check your credentials.", variant: "destructive" });
+      toast({
+        title: 'Login failed',
+        description: error.message || 'Please check your credentials.',
+        variant: 'destructive',
+      });
     } finally {
       setIsLoggingIn(false);
     }
@@ -77,20 +133,39 @@ const Login = () => {
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!email || !password || !confirmPassword) {
-      toast({ title: "Missing information", description: "Please fill in all fields.", variant: "destructive" });
+      toast({
+        title: 'Missing information',
+        description: 'Please fill in all fields.',
+        variant: 'destructive',
+      });
       return;
     }
+
     if (password !== confirmPassword) {
-      toast({ title: "Password mismatch", description: "Passwords do not match.", variant: "destructive" });
+      toast({
+        title: 'Password mismatch',
+        description: 'Passwords do not match.',
+        variant: 'destructive',
+      });
       return;
     }
+
     setIsLoggingIn(true);
+
     try {
       await signUp(email, password, name || undefined);
-      toast({ title: "Account created!", description: "Please check your email to verify your account." });
+      toast({
+        title: 'Account created!',
+        description: 'Please check your email to verify your account.',
+      });
     } catch (error: any) {
-      toast({ title: "Sign up failed", description: error.message || "Please try again.", variant: "destructive" });
+      toast({
+        title: 'Sign up failed',
+        description: error.message || 'Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setIsLoggingIn(false);
     }
@@ -98,438 +173,528 @@ const Login = () => {
 
   const handleGoogleLogin = async () => {
     setIsLoggingIn(true);
+
     try {
       await loginWithGoogle();
     } catch (error: any) {
-      toast({ title: "Google login failed", description: error.message || "Please try again.", variant: "destructive" });
+      toast({
+        title: 'Google login failed',
+        description: error.message || 'Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setIsLoggingIn(false);
     }
   };
 
-  // Animation variants
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.08 } },
+  const openAuth = (nextScreen: 'login' | 'signup') => {
+    setScreen(nextScreen);
+    setShowPassword(false);
+    setShowConfirm(false);
   };
-  
-  const itemVariants = {
-    hidden: { opacity: 0, y: 16 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' as const } },
-  };
+
+  const inputShell =
+    'relative flex items-center rounded-full border border-border/70 bg-background/65 backdrop-blur-xl transition-all duration-300 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10';
+
+  const inputClass =
+    'h-12 rounded-full border-0 bg-transparent pl-11 pr-11 text-primary shadow-none placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0';
+
+  const primaryButton =
+    'h-13 w-full rounded-full bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/20 transition-all duration-300 hover:scale-[1.015] hover:shadow-xl hover:shadow-primary/25 active:scale-[0.985] disabled:scale-100 disabled:opacity-50';
 
   return (
-    <div className="min-h-screen flex flex-col bg-background overflow-hidden relative">
-      {/* Modern animated header with mesh gradient */}
-      <div className="relative flex-shrink-0" style={{ minHeight: '32vh' }}>
-        <div className="absolute inset-0 overflow-hidden bg-primary">
-          {/* Animated mesh gradient background */}
-          <div className="absolute inset-0 opacity-30">
-            <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-primary-foreground/20 via-transparent to-transparent" />
-            <motion.div 
-              animate={{ 
-                scale: [1, 1.2, 1],
-                opacity: [0.3, 0.5, 0.3],
-              }}
-              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute -top-1/4 -left-1/4 w-3/4 h-3/4 rounded-full bg-primary-foreground/10 blur-3xl"
-            />
-            <motion.div 
-              animate={{ 
-                scale: [1.2, 1, 1.2],
-                opacity: [0.2, 0.4, 0.2],
-              }}
-              transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-              className="absolute -bottom-1/4 -right-1/4 w-3/4 h-3/4 rounded-full bg-primary-foreground/10 blur-3xl"
-            />
-          </div>
-
-          {/* Floating glass orbs */}
-          <motion.div
-            animate={{ y: [0, -20, 0], rotate: [0, 10, 0] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute top-[20%] left-[15%] w-20 h-20 rounded-full border border-primary-foreground/20 bg-primary-foreground/5 backdrop-blur-sm"
-          />
-          <motion.div
-            animate={{ y: [0, 15, 0], x: [0, 10, 0] }}
-            transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
-            className="absolute top-[30%] right-[20%] w-16 h-16 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/5 backdrop-blur-sm rotate-12"
-          />
-          <motion.div
-            animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.6, 0.3] }}
-            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-            className="absolute bottom-[20%] left-[30%] w-12 h-12 rounded-full bg-primary-foreground/20 blur-md"
-          />
-        </div>
-
-        {/* Wave separator with gradient fade */}
-        <div className="absolute bottom-0 left-0 w-full overflow-hidden leading-none">
-          <svg
-            className="relative block w-full h-[60px]"
-            viewBox="0 0 1440 120"
-            preserveAspectRatio="none"
-          >
-            <defs>
-              <linearGradient id="waveGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="var(--background)" stopOpacity="0.8" />
-                <stop offset="50%" stopColor="var(--background)" />
-                <stop offset="100%" stopColor="var(--background)" stopOpacity="0.9" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M0,60 C240,120 480,0 720,40 C960,80 1200,20 1440,60 L1440,120 L0,120 Z"
-              className="fill-background"
-            />
-          </svg>
-        </div>
-
-        {/* Logo with enhanced animation */}
-        <div className="relative z-10 flex flex-col items-center justify-center pt-8 pb-12" style={{ minHeight: '32vh' }}>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.5, rotate: -10 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            transition={{ duration: 0.6, type: 'spring', damping: 15 }}
-            className="relative"
-          >
-            <div className="absolute inset-0 bg-primary-foreground/20 rounded-full blur-xl scale-110 animate-pulse" />
-            <Logo size="lg" className="relative shadow-2xl ring-4 ring-primary-foreground/20" />
-          </motion.div>
-          
-          <motion.h1 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.5 }}
-            className="mt-4 text-2xl font-bold text-primary-foreground tracking-tight"
-          >
-            WizChat
-          </motion.h1>
-          <motion.p 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.9 }}
-            transition={{ delay: 0.5 }}
-            className="text-sm text-primary-foreground/80 font-medium"
-          >
-            Connect. Share. Discover.
-          </motion.p>
-        </div>
+    <div className="relative min-h-[100svh] overflow-x-hidden bg-background text-foreground">
+      {/* Soft theme-aware green atmosphere */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-32 -top-32 h-80 w-80 rounded-full bg-primary/15 blur-[90px]" />
+        <div className="absolute -bottom-40 -right-32 h-96 w-96 rounded-full bg-primary/15 blur-[100px]" />
+        <div className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-[100px]" />
       </div>
 
-      {/* Bottom content area */}
-      <div className="flex-1 bg-background px-6 pb-8 relative z-10">
-        <AnimatePresence mode="wait">
-          {/* Sign In Screen */}
-          {screen === 'login' && (
-            <motion.div
-              key="login"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              exit={{ opacity: 0, x: -20, transition: { duration: 0.2 } }}
-              className="max-w-sm mx-auto space-y-5 pt-2"
-            >
-              <motion.div variants={itemVariants}>
-                <h2 className="text-2xl font-bold text-foreground tracking-tight">Welcome back</h2>
-                <p className="text-muted-foreground text-sm mt-1">Sign in to continue to your account</p>
-              </motion.div>
+      <div className="relative z-10 flex min-h-[100svh] items-center justify-center px-4 py-7 sm:px-6">
+        <div className="w-full max-w-md">
+          <AnimatePresence mode="wait">
+            {/* WELCOME SCREEN */}
+            {screen === 'welcome' && (
+              <motion.section
+                key="welcome"
+                initial={{ opacity: 0, y: 22, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -15, scale: 0.98 }}
+                transition={{ duration: 0.35, ease: 'easeOut' }}
+                className="relative overflow-hidden rounded-[2.5rem] border border-border/60 bg-card/55 p-7 shadow-2xl shadow-primary/10 backdrop-blur-2xl sm:p-9"
+              >
+                {/* Glass decorations */}
+                <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full border border-primary/15 bg-primary/10 blur-[1px]" />
+                <div className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full border border-primary/15 bg-primary/10" />
 
-              <motion.form onSubmit={handleEmailLogin} className="space-y-4" variants={containerVariants}>
-                <motion.div className="space-y-2" variants={itemVariants}>
-                  <Label htmlFor="email" className="text-foreground font-medium text-sm ml-1">Email</Label>
-                  <div className="relative group">
-                    <div className="absolute inset-0 bg-muted/50 rounded-xl border border-border group-focus-within:border-primary group-focus-within:ring-2 group-focus-within:ring-primary/20 transition-all" />
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="name@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      disabled={isLoggingIn}
-                      className="relative bg-transparent border-0 h-12 pl-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-                    />
-                  </div>
-                </motion.div>
-
-                <motion.div className="space-y-2" variants={itemVariants}>
-                  <div className="flex items-center justify-between ml-1">
-                    <Label htmlFor="password" className="text-foreground font-medium text-sm">Password</Label>
-                    <button type="button" className="text-xs text-primary hover:underline font-medium">
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative group">
-                    <div className="absolute inset-0 bg-muted/50 rounded-xl border border-border group-focus-within:border-primary group-focus-within:ring-2 group-focus-within:ring-primary/20 transition-all" />
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                    <Input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="Enter your password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      disabled={isLoggingIn}
-                      className="relative bg-transparent border-0 h-12 pl-10 pr-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-                    />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)} 
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors z-10 p-1 hover:bg-muted rounded-full"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </motion.div>
-
-                <motion.div variants={itemVariants} className="pt-2">
-                  <Button
-                    type="submit"
-                    disabled={isLoggingIn || !email || !password}
-                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl shadow-lg shadow-primary/25 transition-all duration-200 hover:scale-[1.02] hover:shadow-xl hover:shadow-primary/30 active:scale-[0.98] disabled:opacity-50 disabled:hover:scale-100"
-                  >
-                    {isLoggingIn ? (
-                      <div className="flex items-center gap-2">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-foreground" />
-                        <span>Signing in...</span>
-                      </div>
-                    ) : (
-                      <span className="flex items-center gap-2">
-                        Sign In
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
-                      </span>
-                    )}
-                  </Button>
-                </motion.div>
-              </motion.form>
-
-              <motion.div variants={itemVariants} className="relative py-2">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
-                <div className="relative flex justify-center text-xs uppercase"><span className="bg-background px-3 text-muted-foreground font-medium tracking-wider">or continue with</span></div>
-              </motion.div>
-
-              <motion.div variants={itemVariants}>
-                <Button 
-                  onClick={handleGoogleLogin} 
-                  disabled={isLoggingIn} 
-                  variant="outline" 
-                  className="w-full h-12 border-border hover:bg-accent text-foreground rounded-xl transition-all hover:shadow-md"
-                >
-                  <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  Google
-                </Button>
-              </motion.div>
-
-              <motion.p variants={itemVariants} className="text-center text-sm text-muted-foreground pt-2">
-                Don't have an account?{' '}
-                <button 
-                  onClick={() => setScreen('signup')} 
-                  className="text-primary font-semibold hover:underline underline-offset-4 decoration-2"
-                >
-                  Create account
-                </button>
-              </motion.p>
-            </motion.div>
-          )}
-
-          {/* Sign Up Screen */}
-          {screen === 'signup' && (
-            <motion.div
-              key="signup"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              exit={{ opacity: 0, x: -20, transition: { duration: 0.2 } }}
-              className="max-w-sm mx-auto space-y-4 pt-2"
-            >
-              <motion.div variants={itemVariants}>
-                <h2 className="text-2xl font-bold text-foreground tracking-tight">Create account</h2>
-                <p className="text-muted-foreground text-sm mt-1">Join WizChat to connect with friends</p>
-              </motion.div>
-
-              <motion.form onSubmit={handleEmailSignUp} className="space-y-4" variants={containerVariants}>
-                <motion.div className="space-y-2" variants={itemVariants}>
-                  <Label htmlFor="signup-name" className="text-foreground font-medium text-sm ml-1">Name</Label>
-                  <div className="relative group">
-                    <div className="absolute inset-0 bg-muted/50 rounded-xl border border-border group-focus-within:border-primary group-focus-within:ring-2 group-focus-within:ring-primary/20 transition-all" />
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                    <Input 
-                      id="signup-name" 
-                      type="text" 
-                      placeholder="Your name (optional)" 
-                      value={name} 
-                      onChange={(e) => setName(e.target.value)} 
-                      disabled={isLoggingIn}
-                      className="relative bg-transparent border-0 h-12 pl-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-                    />
-                  </div>
-                </motion.div>
-
-                <motion.div className="space-y-2" variants={itemVariants}>
-                  <Label htmlFor="signup-email" className="text-foreground font-medium text-sm ml-1">Email</Label>
-                  <div className="relative group">
-                    <div className="absolute inset-0 bg-muted/50 rounded-xl border border-border group-focus-within:border-primary group-focus-within:ring-2 group-focus-within:ring-primary/20 transition-all" />
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                    <Input 
-                      id="signup-email" 
-                      type="email" 
-                      placeholder="name@example.com" 
-                      value={email} 
-                      onChange={(e) => setEmail(e.target.value)} 
-                      disabled={isLoggingIn}
-                      className="relative bg-transparent border-0 h-12 pl-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-                    />
-                  </div>
-                </motion.div>
-
-                <motion.div className="space-y-2" variants={itemVariants}>
-                  <Label htmlFor="signup-password" className="text-foreground font-medium text-sm ml-1">Password</Label>
-                  <div className="relative group">
-                    <div className="absolute inset-0 bg-muted/50 rounded-xl border border-border group-focus-within:border-primary group-focus-within:ring-2 group-focus-within:ring-primary/20 transition-all" />
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
-                    <Input 
-                      id="signup-password" 
-                      type={showPassword ? 'text' : 'password'} 
-                      placeholder="Create a strong password" 
-                      value={password} 
-                      onChange={(e) => setPassword(e.target.value)} 
-                      disabled={isLoggingIn}
-                      className="relative bg-transparent border-0 h-12 pl-10 pr-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-                    />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)} 
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10 p-1 hover:bg-muted rounded-full"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  
-                  {/* Password strength indicator */}
-                  {password.length > 0 && (
-                    <motion.div 
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      className="space-y-1.5 pt-1"
-                    >
-                      <div className="flex gap-1.5 h-1">
-                        {[1, 2, 3, 4, 5].map((i) => (
-                          <div 
-                            key={i} 
-                            className={`flex-1 rounded-full transition-colors duration-300 ${
-                              i <= passwordStrength.score ? passwordStrength.color : 'bg-muted'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <p className={`text-xs font-medium ${
-                        passwordStrength.score <= 2 ? 'text-destructive' : 
-                        passwordStrength.score <= 3 ? 'text-orange-600' : 
-                        passwordStrength.score <= 4 ? 'text-yellow-600' : 'text-green-600'
-                      }`}>
-                        {passwordStrength.label}
+                <div className="relative z-10 flex min-h-[590px] flex-col items-center text-center sm:min-h-[620px]">
+                  <div className="flex items-center gap-3">
+                    <Logo size="lg" className="shadow-lg shadow-primary/15 ring-4 ring-primary/10" />
+                    <div className="text-left">
+                      <p className="text-xl font-extrabold tracking-tight text-primary">
+                        WizChat
                       </p>
-                    </motion.div>
-                  )}
-                </motion.div>
-
-                <motion.div className="space-y-2" variants={itemVariants}>
-                  <Label htmlFor="confirm-password" className="text-foreground font-medium text-sm ml-1">Confirm Password</Label>
-                  <div className="relative group">
-                    <div className={`absolute inset-0 rounded-xl border transition-all ${
-                      confirmPassword.length > 0 
-                        ? passwordsMatch 
-                          ? 'bg-green-500/5 border-green-500/30 group-focus-within:ring-2 group-focus-within:ring-green-500/20' 
-                          : 'bg-destructive/5 border-destructive/30 group-focus-within:ring-2 group-focus-within:ring-destructive/20'
-                        : 'bg-muted/50 border-border group-focus-within:border-primary group-focus-within:ring-2 group-focus-within:ring-primary/20'
-                    }`} />
-                    <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 z-10 ${
-                      confirmPassword.length > 0 ? (passwordsMatch ? 'text-green-600' : 'text-destructive') : 'text-muted-foreground'
-                    }`} />
-                    <Input 
-                      id="confirm-password" 
-                      type={showConfirm ? 'text' : 'password'} 
-                      placeholder="Confirm your password" 
-                      value={confirmPassword} 
-                      onChange={(e) => setConfirmPassword(e.target.value)} 
-                      disabled={isLoggingIn}
-                      className="relative bg-transparent border-0 h-12 pl-10 pr-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-                    />
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex items-center gap-1">
-                      {confirmPassword.length > 0 && (
-                        <motion.span
-                          initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          className={passwordsMatch ? 'text-green-600' : 'text-destructive'}
-                        >
-                          {passwordsMatch ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                        </motion.span>
-                      )}
-                      <button 
-                        type="button" 
-                        onClick={() => setShowConfirm(!showConfirm)} 
-                        className="text-muted-foreground hover:text-foreground p-1 hover:bg-muted rounded-full"
-                      >
-                        {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                      <p className="text-xs font-medium tracking-wide text-muted-foreground">
+                        CONNECT. SHARE. DISCOVER.
+                      </p>
                     </div>
                   </div>
-                </motion.div>
 
-                <motion.div variants={itemVariants} className="pt-2">
-                  <Button 
-                    type="submit" 
-                    disabled={isLoggingIn || !email || !password || !confirmPassword || !passwordsMatch}
-                    className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl shadow-lg shadow-primary/25 transition-all duration-200 hover:scale-[1.02] hover:shadow-xl hover:shadow-primary/30 active:scale-[0.98] disabled:opacity-50 disabled:hover:scale-100"
-                  >
-                    {isLoggingIn ? (
-                      <div className="flex items-center gap-2">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-foreground" />
-                        <span>Creating account...</span>
+                  <div className="mt-12 flex w-full flex-1 flex-col items-center justify-center">
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.8, rotate: -8 }}
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                      transition={{
+                        delay: 0.15,
+                        duration: 0.65,
+                        type: 'spring',
+                        stiffness: 130,
+                      }}
+                      className="relative mb-9 flex h-48 w-48 items-center justify-center"
+                    >
+                      <div className="absolute inset-3 rounded-full bg-primary/15 blur-2xl" />
+                      <div className="absolute inset-1 rounded-full border border-primary/20 bg-primary/5 backdrop-blur-xl" />
+
+                      <div className="absolute left-0 top-7 flex h-16 w-16 items-center justify-center rounded-[1.5rem] border border-border/60 bg-card/80 text-primary shadow-xl shadow-primary/10 backdrop-blur-xl">
+                        <UsersRound className="h-7 w-7" />
                       </div>
-                    ) : 'Create Account'}
+
+                      <div className="absolute bottom-5 right-0 flex h-16 w-16 items-center justify-center rounded-[1.5rem] border border-border/60 bg-card/80 text-primary shadow-xl shadow-primary/10 backdrop-blur-xl">
+                        <Sparkles className="h-7 w-7" />
+                      </div>
+
+                      <div className="relative flex h-28 w-28 items-center justify-center rounded-[2.3rem] border border-primary/20 bg-primary/10 text-primary shadow-2xl shadow-primary/15 backdrop-blur-2xl">
+                        <MessageCircle className="h-14 w-14" strokeWidth={1.7} />
+                        <span className="absolute -right-2 -top-2 flex h-9 w-9 items-center justify-center rounded-full border-4 border-background bg-primary text-primary-foreground">
+                          <Sparkles className="h-4 w-4" />
+                        </span>
+                      </div>
+                    </motion.div>
+
+                    <motion.div
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.25, duration: 0.45 }}
+                    >
+                      <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-primary">
+                        Your people. Your space.
+                      </p>
+
+                      <h1 className="text-4xl font-extrabold leading-[1.12] tracking-tight text-primary sm:text-5xl">
+                        Welcome to
+                        <br />
+                        WizChat
+                      </h1>
+
+                      <p className="mx-auto mt-5 max-w-xs text-sm leading-7 text-muted-foreground sm:text-base">
+                        Connect with friends, share your moments and discover
+                        conversations that matter.
+                      </p>
+                    </motion.div>
+
+                    <div className="mt-9 flex items-center gap-2">
+                      <span className="h-2 w-7 rounded-full bg-primary" />
+                      <span className="h-2 w-2 rounded-full bg-primary/20" />
+                      <span className="h-2 w-2 rounded-full bg-primary/20" />
+                    </div>
+                  </div>
+
+                  <div className="mt-8 w-full space-y-4">
+                    <Button
+                      type="button"
+                      onClick={() => openAuth('login')}
+                      className={primaryButton}
+                    >
+                      Get started
+                      <ArrowRight className="ml-2 h-5 w-5" />
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => openAuth('signup')}
+                      className="w-full rounded-full py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+                    >
+                      New to WizChat? Create an account
+                    </button>
+                  </div>
+                </div>
+              </motion.section>
+            )}
+
+            {/* AUTHENTICATION SCREEN */}
+            {(screen === 'login' || screen === 'signup') && (
+              <motion.section
+                key={screen}
+                initial={{ opacity: 0, y: 22, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -15, scale: 0.98 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                className="relative overflow-hidden rounded-[2.5rem] border border-border/60 bg-card/60 p-6 shadow-2xl shadow-primary/10 backdrop-blur-2xl sm:p-9"
+              >
+                {/* Decorative glass shapes */}
+                <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full border border-primary/15 bg-primary/10" />
+                <div className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full border border-primary/15 bg-primary/10" />
+
+                <div className="relative z-10">
+                  <button
+                    type="button"
+                    onClick={() => setScreen('welcome')}
+                    disabled={isLoggingIn}
+                    aria-label="Back to welcome"
+                    className="mb-7 flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/60 text-primary shadow-sm backdrop-blur-xl transition-all hover:scale-105 hover:bg-primary/10 disabled:opacity-50"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+
+                  <div className="mb-8 flex flex-col items-center text-center">
+                    <Logo
+                      size="xl"
+                      className="mb-4 shadow-xl shadow-primary/15 ring-4 ring-primary/10"
+                    />
+
+                    <p className="text-lg font-extrabold tracking-tight text-primary">
+                      WizChat
+                    </p>
+
+                    <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-primary">
+                      {screen === 'login' ? 'Welcome back' : 'Create account'}
+                    </h1>
+
+                    <p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
+                      {screen === 'login'
+                        ? 'Sign in and pick up where your conversations left off.'
+                        : 'Join the community and start connecting with your people.'}
+                    </p>
+                  </div>
+
+                  {screen === 'login' ? (
+                    <form onSubmit={handleEmailLogin} className="space-y-5">
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="email"
+                          className="ml-1 text-sm font-semibold text-muted-foreground"
+                        >
+                          Email address
+                        </Label>
+
+                        <div className={inputShell}>
+                          <Mail className="absolute left-4 h-5 w-5 text-primary/70" />
+                          <Input
+                            id="email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="name@example.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            disabled={isLoggingIn}
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="ml-1 flex items-center justify-between">
+                          <Label
+                            htmlFor="password"
+                            className="text-sm font-semibold text-muted-foreground"
+                          >
+                            Password
+                          </Label>
+
+                          <button
+                            type="button"
+                            className="text-xs font-semibold text-primary transition-opacity hover:opacity-70"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
+
+                        <div className={inputShell}>
+                          <Lock className="absolute left-4 h-5 w-5 text-primary/70" />
+
+                          <Input
+                            id="password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            placeholder="Enter your password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            disabled={isLoggingIn}
+                            className={inputClass}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-4 text-muted-foreground transition-colors hover:text-primary"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-5 w-5" />
+                            ) : (
+                              <Eye className="h-5 w-5" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={isLoggingIn || !email || !password}
+                        className={primaryButton}
+                      >
+                        {isLoggingIn ? (
+                          <>
+                            <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
+                            Signing in...
+                          </>
+                        ) : (
+                          <>
+                            Sign in
+                            <ArrowRight className="ml-2 h-5 w-5" />
+                          </>
+                        )}
+                      </Button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleEmailSignUp} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="signup-name"
+                          className="ml-1 text-sm font-semibold text-muted-foreground"
+                        >
+                          Full name
+                        </Label>
+
+                        <div className={inputShell}>
+                          <User className="absolute left-4 h-5 w-5 text-primary/70" />
+                          <Input
+                            id="signup-name"
+                            type="text"
+                            autoComplete="name"
+                            placeholder="Your name (optional)"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            disabled={isLoggingIn}
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="signup-email"
+                          className="ml-1 text-sm font-semibold text-muted-foreground"
+                        >
+                          Email address
+                        </Label>
+
+                        <div className={inputShell}>
+                          <Mail className="absolute left-4 h-5 w-5 text-primary/70" />
+                          <Input
+                            id="signup-email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="name@example.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            disabled={isLoggingIn}
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="signup-password"
+                          className="ml-1 text-sm font-semibold text-muted-foreground"
+                        >
+                          Password
+                        </Label>
+
+                        <div className={inputShell}>
+                          <Lock className="absolute left-4 h-5 w-5 text-primary/70" />
+
+                          <Input
+                            id="signup-password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder="Create a password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            disabled={isLoggingIn}
+                            className={inputClass}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-4 text-muted-foreground transition-colors hover:text-primary"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-5 w-5" />
+                            ) : (
+                              <Eye className="h-5 w-5" />
+                            )}
+                          </button>
+                        </div>
+
+                        {password.length > 0 && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            className="space-y-2 px-1 pt-1"
+                          >
+                            <div className="flex h-1.5 gap-1.5">
+                              {[1, 2, 3, 4, 5].map((i) => (
+                                <div
+                                  key={i}
+                                  className={`flex-1 rounded-full transition-colors ${
+                                    i <= passwordStrength.score
+                                      ? 'bg-primary'
+                                      : 'bg-muted'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+
+                            <p className="text-xs font-semibold text-primary">
+                              {passwordStrength.label}
+                            </p>
+                          </motion.div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="confirm-password"
+                          className="ml-1 text-sm font-semibold text-muted-foreground"
+                        >
+                          Confirm password
+                        </Label>
+
+                        <div
+                          className={`${inputShell} ${
+                            confirmPassword.length > 0 && passwordsMatch
+                              ? 'border-primary/60'
+                              : ''
+                          }`}
+                        >
+                          <ShieldCheck className="absolute left-4 h-5 w-5 text-primary/70" />
+
+                          <Input
+                            id="confirm-password"
+                            type={showConfirm ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder="Enter your password again"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            disabled={isLoggingIn}
+                            className={inputClass}
+                          />
+
+                          <div className="absolute right-4 flex items-center gap-2">
+                            {confirmPassword.length > 0 && (
+                              <span className="text-primary">
+                                {passwordsMatch ? (
+                                  <CheckCircle2 className="h-4 w-4" />
+                                ) : (
+                                  <XCircle className="h-4 w-4 text-muted-foreground" />
+                                )}
+                              </span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setShowConfirm(!showConfirm)}
+                              aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                              className="text-muted-foreground transition-colors hover:text-primary"
+                            >
+                              {showConfirm ? (
+                                <EyeOff className="h-5 w-5" />
+                              ) : (
+                                <Eye className="h-5 w-5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={
+                          isLoggingIn ||
+                          !email ||
+                          !password ||
+                          !confirmPassword ||
+                          !passwordsMatch
+                        }
+                        className={primaryButton}
+                      >
+                        {isLoggingIn ? (
+                          <>
+                            <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
+                            Creating account...
+                          </>
+                        ) : (
+                          <>
+                            Create account
+                            <ArrowRight className="ml-2 h-5 w-5" />
+                          </>
+                        )}
+                      </Button>
+                    </form>
+                  )}
+
+                  {/* Social sign-in */}
+                  <div className="relative my-7 flex items-center">
+                    <div className="h-px flex-1 bg-border" />
+                    <span className="px-4 text-xs font-semibold text-muted-foreground">
+                      OR CONTINUE WITH
+                    </span>
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleGoogleLogin}
+                    disabled={isLoggingIn}
+                    variant="outline"
+                    className="h-12 w-full rounded-full border-border/70 bg-background/50 font-semibold text-primary shadow-sm backdrop-blur-xl transition-all hover:border-primary/40 hover:bg-primary/5"
+                  >
+                    <GoogleIcon />
+                    <span className="ml-3">Continue with Google</span>
                   </Button>
-                </motion.div>
-              </motion.form>
 
-              <motion.div variants={itemVariants} className="relative py-2">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
-                <div className="relative flex justify-center text-xs uppercase"><span className="bg-background px-3 text-muted-foreground font-medium tracking-wider">or sign up with</span></div>
-              </motion.div>
+                  {/* Switch between login and signup */}
+                  <div className="mt-7 rounded-full border border-border/60 bg-background/40 px-4 py-4 text-center backdrop-blur-xl">
+                    <p className="text-sm text-muted-foreground">
+                      {screen === 'login'
+                        ? "Don't have an account?"
+                        : 'Already have an account?'}{' '}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openAuth(screen === 'login' ? 'signup' : 'login')
+                        }
+                        disabled={isLoggingIn}
+                        className="font-bold text-primary transition-opacity hover:opacity-70"
+                      >
+                        {screen === 'login' ? 'Sign up' : 'Sign in'}
+                      </button>
+                    </p>
+                  </div>
+                </div>
+              </motion.section>
+            )}
+          </AnimatePresence>
 
-              <motion.div variants={itemVariants}>
-                <Button 
-                  onClick={handleGoogleLogin} 
-                  disabled={isLoggingIn} 
-                  variant="outline" 
-                  className="w-full h-12 border-border hover:bg-accent text-foreground rounded-xl transition-all hover:shadow-md"
-                >
-                  <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  Google
-                </Button>
-              </motion.div>
-
-              <motion.p variants={itemVariants} className="text-center text-sm text-muted-foreground pt-2">
-                Already have an account?{' '}
-                <button 
-                  onClick={() => setScreen('login')} 
-                  className="text-primary font-semibold hover:underline underline-offset-4 decoration-2"
-                >
-                  Sign in
-                </button>
-              </motion.p>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          <p className="mt-6 text-center text-xs font-medium text-muted-foreground">
+            © {new Date().getFullYear()} WizChat. Connect. Share. Discover.
+          </p>
+        </div>
       </div>
     </div>
   );
