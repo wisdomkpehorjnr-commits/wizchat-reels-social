@@ -18,8 +18,28 @@ const WELCOME_SEEN_KEY = 'wizchat_welcome_done';
 // Rounded font for the whole sign-in experience (Nunito has fully rounded letter ends).
 // ui-rounded gives a rounded look on Apple devices while the web font is loading or offline.
 const ROUNDED_FONT = "'Nunito', ui-rounded, 'SF Pro Rounded', 'Varela Round', system-ui, sans-serif";
-const FONT_LINK_ID = 'wizchat-auth-font';
-const FONT_URL = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap';
+const FONT_LINK_ID = 'wizchat-auth-font-v2';
+const FONT_URL = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Comfortaa:wght@700&display=swap';
+
+// Font for the "Welcome to WizChat" title only: a round geometric style close to the one in the reference image.
+const TITLE_FONT = "'Comfortaa', 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif";
+
+// Wavy right edge for the brand panel on tablets and desktops (a mask, so the page behind shows through).
+const WAVE_TILE = encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='56' height='280' viewBox='0 0 56 280'>" +
+  "<path d='M0 0H28C52 35 52 105 28 140C4 175 4 245 28 280H0Z' fill='black'/></svg>"
+);
+const WAVE_MASK_IMAGE = `linear-gradient(#000,#000), url("data:image/svg+xml,${WAVE_TILE}")`;
+const waveEdgeStyle = {
+  WebkitMaskImage: WAVE_MASK_IMAGE,
+  maskImage: WAVE_MASK_IMAGE,
+  WebkitMaskSize: 'calc(100% - 55px) 100%, 56px 280px',
+  maskSize: 'calc(100% - 55px) 100%, 56px 280px',
+  WebkitMaskPosition: 'left top, right top',
+  maskPosition: 'left top, right top',
+  WebkitMaskRepeat: 'no-repeat, repeat-y',
+  maskRepeat: 'no-repeat, repeat-y',
+} as React.CSSProperties;
 
 // Password strength calculator (grey to green)
 const getPasswordStrength = (pwd: string): { score: number; label: string; bar: string; text: string } => {
@@ -127,7 +147,12 @@ const BrandContent = () => (
     <div className="rounded-full border border-border/50 bg-card/60 p-2.5 shadow-xl backdrop-blur-2xl">
       <Logo size="xl" className="!h-20 !w-20" />
     </div>
-    <h2 className={`mt-6 text-3xl font-extrabold tracking-tight md:text-4xl ${headingText}`}>Welcome to WizChat</h2>
+    <h2
+      className={`mt-6 text-3xl font-bold leading-tight md:text-4xl ${headingText}`}
+      style={{ fontFamily: TITLE_FONT }}
+    >
+      Welcome to WizChat
+    </h2>
     <p className="mt-2 text-sm font-semibold text-muted-foreground md:text-base">Connect. Share. Discover.</p>
 
     <div className={`${glassCard} mt-8 w-full space-y-4 text-left`}>
@@ -179,7 +204,7 @@ const Login = () => {
     };
   }, []);
 
-  // Load the rounded font once
+  // Load the rounded fonts once
   useEffect(() => {
     if (document.getElementById(FONT_LINK_ID)) return;
     const link = document.createElement('link');
@@ -286,8 +311,8 @@ const Login = () => {
 
       {/* Full-width layout: one column on phones, brand panel + form panel on tablets and desktops */}
       <div className="relative z-10 grid min-h-[100dvh] w-full md:grid-cols-[2fr_3fr] lg:grid-cols-2">
-        {/* Brand panel (tablet & desktop) */}
-        <aside className="relative hidden bg-gradient-to-br from-primary/25 via-primary/10 to-transparent md:block">
+        {/* Brand panel (tablet & desktop) with a wavy right edge */}
+        <aside className="relative hidden bg-gradient-to-b from-primary/30 to-primary/15 md:block" style={waveEdgeStyle}>
           <div className="sticky top-0 flex h-[100dvh] items-center justify-center px-8 lg:px-14">
             <div className="w-full max-w-lg">
               <BrandContent />
