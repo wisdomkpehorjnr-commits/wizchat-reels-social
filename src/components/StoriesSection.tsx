@@ -38,6 +38,7 @@ const initializeStoriesFromLocalStorage = () => {
     const cached = localStorage.getItem(STORIES_CACHE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached);
+
       if (parsed?.data && Array.isArray(parsed.data)) {
         storiesStore.stories = parsed.data.map((s: any) => ({
           ...s,
@@ -48,8 +49,8 @@ const initializeStoriesFromLocalStorage = () => {
             createdAt: new Date(s.user.createdAt)
           }
         }));
+
         storiesStore.lastFetchTime = parsed.timestamp || 0;
-        console.debug('[Stories] Restored from localStorage:', storiesStore.stories.length);
       }
     }
   } catch (e) {
@@ -96,7 +97,7 @@ const StoryViewer: React.FC<StoryViewerProps> = ({
         ))}
       </div>
 
-      <div className="absolute top-6 left-0 right-0 z-10 p-4 bg-gradient-to-b from-primary/80 to-transparent [.ultra_&]:from-black/80">
+      <div className="absolute top-6 left-0 right-0 z-10 p-4 bg-gradient-to-b from-primary/90 to-transparent [.ultra_&]:from-black/90">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <Avatar className="w-8 h-8">
@@ -105,6 +106,7 @@ const StoryViewer: React.FC<StoryViewerProps> = ({
                 {story.user.name.charAt(0)}
               </AvatarFallback>
             </Avatar>
+
             <div>
               <p className="font-medium text-white">
                 {story.user.name}
@@ -123,9 +125,9 @@ const StoryViewer: React.FC<StoryViewerProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => onDelete(story.id)}
-              className="text-white hover:bg-primary/40"
+              className="text-white hover:bg-primary/40 [.ultra_&]:hover:bg-white/15"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4 text-white" />
             </Button>
           )}
         </div>
@@ -165,10 +167,10 @@ const StoryViewer: React.FC<StoryViewerProps> = ({
         <Button
           variant="ghost"
           size="sm"
-          className="absolute left-2 top-1/2 transform -translate-y-1/2 text-white hover:bg-primary/40"
+          className="absolute left-2 top-1/2 -translate-y-1/2 text-white hover:bg-primary/40"
           onClick={onPrev}
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4 text-white" />
         </Button>
       )}
 
@@ -176,10 +178,10 @@ const StoryViewer: React.FC<StoryViewerProps> = ({
         <Button
           variant="ghost"
           size="sm"
-          className="absolute right-2 top-1/2 transform -translate-y-1/2 text-white hover:bg-primary/40"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-white hover:bg-primary/40"
           onClick={onNext}
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4 text-white" />
         </Button>
       )}
     </div>
@@ -207,8 +209,8 @@ const StoryThumb: React.FC<{ src: string; name: string }> = ({ src, name }) => {
 
   if (err) {
     return (
-      <div className="w-full h-full bg-muted flex flex-col items-center justify-center">
-        <WifiOff className="w-5 h-5 text-muted-foreground" />
+      <div className="w-full h-full bg-primary/15 flex flex-col items-center justify-center">
+        <WifiOff className="w-5 h-5 text-primary" />
       </div>
     );
   }
@@ -253,7 +255,6 @@ const StoriesSection: React.FC = () => {
     const isCacheStale = timeSinceLastFetch > STORIES_MIN_REFRESH_INTERVAL_MS;
 
     if (storiesStore.stories.length > 0 && !isCacheStale) {
-      console.debug('[Stories] Using cached stories, skipping fetch');
       setLoading(false);
     } else {
       loadStories(storiesStore.stories.length > 0);
@@ -283,6 +284,7 @@ const StoriesSection: React.FC = () => {
 
       if (existingGroup) {
         existingGroup.stories.push(story);
+
         if (story.createdAt > existingGroup.latestStory.createdAt) {
           existingGroup.latestStory = story;
         }
@@ -307,11 +309,7 @@ const StoriesSection: React.FC = () => {
 
   const loadStories = async (silent = false) => {
     try {
-      if (!silent) {
-        setLoading(true);
-      }
-
-      console.log('Loading stories...');
+      if (!silent) setLoading(true);
 
       const { data: storiesData, error: storiesError } = await supabase
         .from('stories')
@@ -331,14 +329,15 @@ const StoriesSection: React.FC = () => {
 
       if (storiesError) {
         console.error('Error loading stories:', storiesError);
+
         if (storiesStore.stories.length === 0) {
           setStories([]);
         }
+
         return;
       }
 
       if (!storiesData || storiesData.length === 0) {
-        console.log('No stories found');
         setStories([]);
         storiesStore.stories = [];
         return;
@@ -377,8 +376,6 @@ const StoriesSection: React.FC = () => {
         };
       }).filter(Boolean) as Story[];
 
-      console.log('Stories loaded:', storiesWithProfiles.length);
-
       setStories(storiesWithProfiles);
       storiesStore.stories = storiesWithProfiles;
       storiesStore.lastFetchTime = Date.now();
@@ -387,6 +384,7 @@ const StoriesSection: React.FC = () => {
       preloadStoriesMedia(storiesWithProfiles);
     } catch (error) {
       console.error('Error loading stories:', error);
+
       if (storiesStore.stories.length === 0) {
         setStories([]);
       }
@@ -596,7 +594,7 @@ const StoriesSection: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowCreateDialog(true)}
-          className="relative flex-shrink-0 w-[100px] h-[155px] rounded-3xl overflow-hidden bg-card border border-border/60 shadow-sm active:scale-[0.97] transition-transform text-left"
+          className="relative flex-shrink-0 w-[100px] h-[155px] rounded-[28px] overflow-hidden bg-card border border-border/60 shadow-sm active:scale-[0.97] transition-transform text-left"
         >
           {user?.avatar ? (
             <img
@@ -612,10 +610,10 @@ const StoriesSection: React.FC = () => {
             </div>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/20 to-transparent [.ultra_&]:from-black/90 [.ultra_&]:via-black/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-primary/95 via-primary/25 to-transparent [.ultra_&]:from-black/95 [.ultra_&]:via-black/25" />
 
-          {/* Bold profile ring */}
-          <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[4px] border-white ring-2 ring-primary overflow-hidden bg-card shadow-lg">
+          {/* Bold profile photo ring */}
+          <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[5px] border-white ring-[3px] ring-primary overflow-hidden bg-card shadow-lg">
             {user?.avatar ? (
               <img
                 src={user.avatar}
@@ -631,7 +629,7 @@ const StoriesSection: React.FC = () => {
 
           <div className="absolute bottom-3 left-0 right-0 flex flex-col items-center gap-1">
             <span className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center border-[3px] border-white shadow-lg">
-              <Plus className="w-5 h-5" strokeWidth={2.8} />
+              <Plus className="w-5 h-5 text-white" strokeWidth={3} />
             </span>
             <span className="text-white text-xs font-semibold drop-shadow-md">
               Your Story
@@ -645,7 +643,7 @@ const StoriesSection: React.FC = () => {
             type="button"
             key={storyGroup.userId}
             onClick={() => viewStoryGroup(storyGroup)}
-            className="relative flex-shrink-0 w-[100px] h-[155px] rounded-3xl overflow-hidden bg-muted shadow-sm border border-border/40 active:scale-[0.97] transition-transform text-left"
+            className="relative flex-shrink-0 w-[100px] h-[155px] rounded-[28px] overflow-hidden bg-muted shadow-sm border border-border/40 active:scale-[0.97] transition-transform text-left"
           >
             {storyGroup.latestStory.mediaUrl ? (
               storyGroup.latestStory.mediaType === 'image' ? (
@@ -665,18 +663,18 @@ const StoriesSection: React.FC = () => {
                 />
               )
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/90 via-primary/60 to-primary/30 flex items-center justify-center p-3 [.ultra_&]:from-black [.ultra_&]:via-black/80 [.ultra_&]:to-primary/50">
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/95 via-primary/70 to-primary/40 flex items-center justify-center p-3 [.ultra_&]:from-black [.ultra_&]:via-black/85 [.ultra_&]:to-primary/60">
                 <p className="text-white text-sm font-semibold text-center line-clamp-5">
                   {storyGroup.latestStory.content || storyGroup.user.name}
                 </p>
               </div>
             )}
 
-            {/* Theme-aware readability gradient */}
-            <div className="absolute inset-0 bg-gradient-to-t from-primary/90 via-primary/10 to-transparent pointer-events-none [.ultra_&]:from-black/90 [.ultra_&]:via-black/10" />
+            {/* Dark theme uses primary, Ultra alone uses black */}
+            <div className="absolute inset-0 bg-gradient-to-t from-primary/95 via-primary/15 to-transparent pointer-events-none [.ultra_&]:from-black/95 [.ultra_&]:via-black/15" />
 
-            {/* Bold profile picture border */}
-            <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[4px] border-white ring-2 ring-primary overflow-hidden bg-card shadow-lg">
+            {/* Bold profile photo ring */}
+            <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[5px] border-white ring-[3px] ring-primary overflow-hidden bg-card shadow-lg">
               {storyGroup.user.avatar ? (
                 <img
                   src={storyGroup.user.avatar}
@@ -695,8 +693,8 @@ const StoriesSection: React.FC = () => {
             )}
 
             {storyGroup.stories.length > 1 && (
-              <span className="absolute top-8 right-2 bg-primary/85 text-white rounded-full text-[10px] px-1.5 py-0.5 flex items-center gap-1 [.ultra_&]:bg-black/80">
-                <Eye className="w-3 h-3" />
+              <span className="absolute top-8 right-2 bg-primary/90 text-white rounded-full text-[10px] px-1.5 py-0.5 flex items-center gap-1 [.ultra_&]:bg-black/85">
+                <Eye className="w-3 h-3 text-white" />
                 {storyGroup.stories.length}
               </span>
             )}
@@ -708,7 +706,7 @@ const StoriesSection: React.FC = () => {
                   <VerifiedBadge size={12} className="ml-1 align-middle" />
                 )}
               </p>
-              <p className="text-white/85 text-[10px] truncate mt-0.5">
+              <p className="text-white/90 text-[10px] truncate mt-0.5">
                 @{storyGroup.user.username}
               </p>
             </div>
@@ -717,7 +715,7 @@ const StoriesSection: React.FC = () => {
 
         {groupedStories.length === 0 && (
           <div className="flex items-center justify-center px-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-primary">
               No stories yet. Be the first to share!
             </p>
           </div>
@@ -735,7 +733,7 @@ const StoriesSection: React.FC = () => {
       )}
 
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-md backdrop-blur-md bg-card border-primary/30">
+        <DialogContent className="max-w-md backdrop-blur-md bg-card border-primary/40">
           <DialogHeader>
             <DialogTitle className="text-foreground">Create Story</DialogTitle>
           </DialogHeader>
@@ -764,7 +762,7 @@ const StoriesSection: React.FC = () => {
                   className="absolute top-2 right-2"
                   onClick={removeMedia}
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 text-white" />
                 </Button>
               </div>
             )}
@@ -773,7 +771,7 @@ const StoriesSection: React.FC = () => {
               placeholder="Add text to your story..."
               value={storyContent}
               onChange={e => setStoryContent(e.target.value)}
-              className="min-h-[80px] text-foreground"
+              className="min-h-[80px] text-foreground placeholder:text-muted-foreground"
             />
 
             <div className="flex space-x-2">
@@ -782,9 +780,9 @@ const StoriesSection: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
-                className="text-foreground"
+                className="text-foreground border-primary/40"
               >
-                <Camera className="w-4 h-4 mr-2" />
+                <Camera className="w-4 h-4 mr-2 text-primary" />
                 Photo
               </Button>
             </div>
@@ -794,7 +792,7 @@ const StoriesSection: React.FC = () => {
                 type="button"
                 variant="outline"
                 onClick={() => setShowCreateDialog(false)}
-                className="text-foreground"
+                className="text-foreground border-primary/40"
               >
                 Cancel
               </Button>
