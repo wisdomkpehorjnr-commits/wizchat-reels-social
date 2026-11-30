@@ -18,11 +18,13 @@ const WELCOME_SEEN_KEY = 'wizchat_welcome_done';
 // Rounded font for the whole sign-in experience (Nunito has fully rounded letter ends).
 // ui-rounded gives a rounded look on Apple devices while the web font is loading or offline.
 const ROUNDED_FONT = "'Nunito', ui-rounded, 'SF Pro Rounded', 'Varela Round', system-ui, sans-serif";
-const FONT_LINK_ID = 'wizchat-auth-font-v2';
-const FONT_URL = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Comfortaa:wght@700&display=swap';
+const FONT_LINK_ID = 'wizchat-auth-font-v3';
+const FONT_URL = 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap';
 
-// Font for the "Welcome to WizChat" title only: a round geometric style close to the one in the reference image.
-const TITLE_FONT = "'Comfortaa', 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif";
+// "Welcome to WizChat" title only: the heaviest weight (Black, 900) of a font with fully rounded
+// letter ends, with tight spacing, to get a bold, smooth wordmark look.
+const TITLE_FONT = "'Nunito', ui-rounded, 'SF Pro Rounded', 'Varela Round', system-ui, sans-serif";
+const TITLE_STYLE = { fontFamily: TITLE_FONT, fontWeight: 900, letterSpacing: '-0.03em' } as React.CSSProperties;
 
 // Wavy right edge for the brand panel on tablets and desktops (a mask, so the page behind shows through).
 const WAVE_TILE = encodeURIComponent(
@@ -148,8 +150,8 @@ const BrandContent = () => (
       <Logo size="xl" className="!h-20 !w-20" />
     </div>
     <h2
-      className={`mt-6 text-3xl font-bold leading-tight md:text-4xl ${headingText}`}
-      style={{ fontFamily: TITLE_FONT }}
+      className={`mt-6 text-3xl leading-tight md:text-4xl ${headingText}`}
+      style={TITLE_STYLE}
     >
       Welcome to WizChat
     </h2>
@@ -204,7 +206,7 @@ const Login = () => {
     };
   }, []);
 
-  // Load the rounded fonts once
+  // Load the rounded font once
   useEffect(() => {
     if (document.getElementById(FONT_LINK_ID)) return;
     const link = document.createElement('link');
