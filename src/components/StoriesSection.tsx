@@ -1,11 +1,23 @@
-
 import VerifiedBadge from '@/components/VerifiedBadge';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Eye, Camera, X, Trash2, ChevronLeft, ChevronRight, WifiOff } from 'lucide-react';
+import {
+  Plus,
+  Eye,
+  Camera,
+  X,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  WifiOff,
+  ImagePlus,
+  Type,
+  Send,
+  RotateCcw
+} from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Story } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,11 +35,13 @@ interface GroupedStory {
 }
 
 const STORIES_CACHE_KEY = 'wizchat_stories_cache';
+const STORIES_MIN_REFRESH_INTERVAL_MS = 2 * 60 * 1000;
 
 const storiesStore = {
   stories: [] as Story[],
   lastFetchTime: 0,
   hasInitialized: false,
+  hasCompletedInitialFetch: false,
   isFetching: false,
   refreshRequested: false,
 };
@@ -53,6 +67,7 @@ const initializeStoriesFromLocalStorage = () => {
         }));
 
         storiesStore.lastFetchTime = parsed.timestamp || 0;
+        storiesStore.hasCompletedInitialFetch = true;
       }
     }
   } catch (e) {
@@ -236,11 +251,14 @@ const StoriesSection: React.FC = () => {
   const [stories, setStories] = useState<Story[]>(storiesStore.stories);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [storyContent, setStoryContent] = useState('');
+  const [composerMode, setComposerMode] = useState<'text' | 'photo'>('text');
   const [storyMedia, setStoryMedia] = useState<File | null>(null);
   const [storyPreview, setStoryPreview] = useState<string | null>(null);
-  const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
   const [isUploading, setIsUploading] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
   const [viewingStories, setViewingStories] = useState<Story[] | null>(null);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
 
@@ -250,8 +268,14 @@ const StoriesSection: React.FC = () => {
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
 
-    // Refresh silently. Never hide or replace the currently cached stories.
-    loadStories(true);
+    const isCacheStale =
+      Date.now() - storiesStore.lastFetchTime > STORIES_MIN_REFRESH_INTERVAL_MS;
+
+    if (storiesStore.stories.length === 0 && !storiesStore.hasCompletedInitialFetch) {
+      loadStories(false);
+    } else if (isCacheStale) {
+      loadStories(true);
+    }
 
     const channel = supabase.channel('stories-updates').on('postgres_changes', {
       event: '*',
@@ -271,8 +295,7 @@ const StoriesSection: React.FC = () => {
     saveStoriesToLocalStorage(stories);
   }, [stories]);
 
-  // Group stories synchronously so cached story cards exist on the first render.
-  const groupedStories = useMemo(() => {
+  const groupedStories = React.useMemo(() => {
     const grouped = stories.reduce((acc, story) => {
       const existingGroup = acc.find(group => group.userId === story.userId);
 
@@ -301,9 +324,7 @@ const StoriesSection: React.FC = () => {
     return grouped;
   }, [stories]);
 
-  const loadStories = async (_silent = true) => {
-    // Prevent simultaneous requests. If another update arrives during a fetch,
-    // schedule one additional refresh after the current request finishes.
+  const loadStories = async (_silent = false) => {
     if (storiesStore.isFetching) {
       storiesStore.refreshRequested = true;
       return;
@@ -342,6 +363,7 @@ const StoriesSection: React.FC = () => {
         setStories([]);
         storiesStore.stories = [];
         storiesStore.lastFetchTime = Date.now();
+        storiesStore.hasCompletedInitialFetch = true;
         saveStoriesToLocalStorage([]);
         return;
       }
@@ -382,6 +404,7 @@ const StoriesSection: React.FC = () => {
       setStories(storiesWithProfiles);
       storiesStore.stories = storiesWithProfiles;
       storiesStore.lastFetchTime = Date.now();
+      storiesStore.hasCompletedInitialFetch = true;
       saveStoriesToLocalStorage(storiesWithProfiles);
 
       preloadStoriesMedia(storiesWithProfiles);
@@ -393,8 +416,8 @@ const StoriesSection: React.FC = () => {
       }
     } finally {
       storiesStore.isFetching = false;
+      storiesStore.hasCompletedInitialFetch = true;
 
-      // Multiple realtime events during one fetch become one follow-up refresh.
       if (storiesStore.refreshRequested) {
         storiesStore.refreshRequested = false;
         void loadStories(true);
@@ -510,7 +533,7 @@ const StoriesSection: React.FC = () => {
       }
 
       setStoryMedia(file);
-      setMediaType('image');
+      setComposerMode('photo');
 
       const reader = new FileReader();
       reader.onload = () => setStoryPreview(reader.result as string);
@@ -525,8 +548,11 @@ const StoriesSection: React.FC = () => {
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  };
 
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = '';
+    }
+  };
 
   const createStory = async () => {
     if (!storyContent.trim() && !storyMedia) return;
@@ -563,6 +589,7 @@ const StoriesSection: React.FC = () => {
       setStoryContent('');
       setStoryMedia(null);
       setStoryPreview(null);
+      setComposerMode('text');
       setShowCreateDialog(false);
 
       toast({
@@ -608,7 +635,6 @@ const StoriesSection: React.FC = () => {
             </div>
           )}
 
-          {/* Bold profile photo ring */}
           <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[5px] border-white ring-[3px] ring-primary overflow-hidden bg-card shadow-lg">
             {user?.avatar ? (
               <img
@@ -666,7 +692,6 @@ const StoriesSection: React.FC = () => {
               </div>
             )}
 
-            {/* Bold profile photo ring */}
             <div className="absolute top-2.5 left-2.5 w-10 h-10 rounded-full border-[5px] border-white ring-[3px] ring-primary overflow-hidden bg-card shadow-lg">
               {storyGroup.user.avatar ? (
                 <img
@@ -725,87 +750,273 @@ const StoriesSection: React.FC = () => {
         />
       )}
 
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-md backdrop-blur-md bg-card border-primary/40">
-          <DialogHeader>
-            <DialogTitle className="text-foreground">Create Story</DialogTitle>
-          </DialogHeader>
+      <Dialog
+        open={showCreateDialog}
+        onOpenChange={(open) => {
+          setShowCreateDialog(open);
 
-          <div className="space-y-4">
-            {storyPreview && (
-              <div className="relative">
-                {mediaType === 'image' ? (
-                  <img
-                    src={storyPreview}
-                    alt="Story preview"
-                    className="w-full h-60 object-cover rounded-2xl"
-                  />
+          if (!open && !isUploading) {
+            setStoryContent('');
+            setStoryMedia(null);
+            setStoryPreview(null);
+            setComposerMode('text');
+          }
+        }}
+      >
+        <DialogContent className="!fixed !inset-0 !left-0 !top-0 !translate-x-0 !translate-y-0 w-screen h-[100dvh] max-w-none rounded-none border-0 p-0 bg-background text-foreground shadow-none overflow-hidden flex flex-col [&>button]:hidden sm:!inset-4 sm:!left-1/2 sm:!top-1/2 sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:w-[min(94vw,560px)] sm:h-[min(92dvh,820px)] sm:rounded-[32px] sm:border sm:border-border/60 sm:shadow-2xl">
+          <div className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 border-b border-border/50">
+            <div className="min-w-0">
+              <DialogTitle className="text-lg font-semibold tracking-tight">
+                Add status
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground mt-1">
+                Share a moment with your people
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowCreateDialog(false)}
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-muted/70 hover:bg-muted active:scale-95 transition-all"
+              aria-label="Close story composer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="px-5 pt-4 pb-3">
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-muted/70">
+              <button
+                type="button"
+                onClick={() => {
+                  setComposerMode('text');
+                  setStoryMedia(null);
+                  setStoryPreview(null);
+
+                  if (fileInputRef.current) fileInputRef.current.value = '';
+                  if (cameraInputRef.current) cameraInputRef.current.value = '';
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium transition-all duration-200 ${
+                  composerMode === 'text'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Type className="w-4 h-4" />
+                Text
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setComposerMode('photo')}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium transition-all duration-200 ${
+                  composerMode === 'photo'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <ImagePlus className="w-4 h-4" />
+                Photo
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-4">
+            {composerMode === 'photo' ? (
+              <div className="min-h-[260px] h-full max-h-[440px] rounded-[28px] overflow-hidden bg-muted/50 border border-border/50 relative flex items-center justify-center animate-in fade-in-0 duration-200">
+                {storyPreview ? (
+                  <>
+                    <img
+                      src={storyPreview}
+                      alt="Story preview"
+                      className="absolute inset-0 w-full h-full object-contain bg-black"
+                    />
+
+                    <div className="absolute top-3 right-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-10 h-10 rounded-full bg-black/45 text-white backdrop-blur-md flex items-center justify-center hover:bg-black/60 transition-colors"
+                        aria-label="Change photo"
+                      >
+                        <ImagePlus className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={removeMedia}
+                        className="w-10 h-10 rounded-full bg-black/45 text-white backdrop-blur-md flex items-center justify-center hover:bg-black/60 transition-colors"
+                        aria-label="Remove photo"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="absolute bottom-3 left-3 right-3 rounded-2xl bg-black/40 backdrop-blur-md px-4 py-3">
+                      <p className="text-white text-sm text-center">
+                        {storyContent.trim() || 'Your photo status preview'}
+                      </p>
+                    </div>
+                  </>
                 ) : (
-                  <video
-                    src={storyPreview}
-                    controls
-                    className="w-full h-60 rounded-2xl"
-                  />
-                )}
+                  <div className="flex flex-col items-center text-center px-6 py-10">
+                    <div className="w-20 h-20 rounded-[28px] bg-primary/10 text-primary flex items-center justify-center mb-4">
+                      <ImagePlus className="w-9 h-9" strokeWidth={1.6} />
+                    </div>
 
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  className="absolute top-2 right-2"
-                  onClick={removeMedia}
-                >
-                  <X className="w-4 h-4 text-white" />
-                </Button>
+                    <p className="font-semibold text-base">Share a photo</p>
+
+                    <p className="text-sm text-muted-foreground mt-1 max-w-[230px]">
+                      Choose a moment from your gallery or take a new photo
+                    </p>
+
+                    <div className="flex flex-wrap justify-center gap-2 mt-6">
+                      <Button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="rounded-full px-5"
+                      >
+                        <ImagePlus className="w-4 h-4 mr-2" />
+                        Gallery
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => cameraInputRef.current?.click()}
+                        className="rounded-full px-5 border-border/70"
+                      >
+                        <Camera className="w-4 h-4 mr-2" />
+                        Camera
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="min-h-[260px] h-full max-h-[440px] rounded-[28px] overflow-hidden border border-border/50 bg-gradient-to-br from-primary/10 via-background to-primary/5 flex flex-col justify-center p-6 animate-in fade-in-0 duration-200">
+                <div className="text-center text-xs font-medium tracking-wide text-muted-foreground uppercase mb-5">
+                  Text status
+                </div>
+
+                <Textarea
+                  placeholder="What's on your mind?"
+                  value={storyContent}
+                  onChange={e => setStoryContent(e.target.value)}
+                  maxLength={700}
+                  className="min-h-[180px] resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 text-center text-xl sm:text-2xl font-medium leading-relaxed placeholder:text-muted-foreground/60"
+                />
+
+                <p className="text-[11px] text-muted-foreground text-right mt-2">
+                  {storyContent.length}/700
+                </p>
               </div>
             )}
 
-            <Textarea
-              placeholder="Add text to your story..."
-              value={storyContent}
-              onChange={e => setStoryContent(e.target.value)}
-              className="min-h-[80px] text-foreground placeholder:text-muted-foreground"
-            />
+            {composerMode === 'photo' && storyPreview && (
+              <div className="mt-4 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+                <Textarea
+                  placeholder="Add a caption..."
+                  value={storyContent}
+                  onChange={e => setStoryContent(e.target.value)}
+                  maxLength={300}
+                  rows={2}
+                  className="resize-none rounded-2xl border-border/60 bg-muted/30 focus-visible:ring-primary/30"
+                />
 
-            <div className="flex space-x-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                className="text-foreground border-primary/40"
-              >
-                <Camera className="w-4 h-4 mr-2 text-primary" />
-                Photo
-              </Button>
-            </div>
+                <p className="text-[11px] text-muted-foreground text-right mt-1">
+                  {storyContent.length}/300
+                </p>
+              </div>
+            )}
 
-            <div className="flex justify-end space-x-2">
+            {composerMode === 'photo' && (
+              <div className="flex items-center gap-2 mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-full border-border/70"
+                >
+                  <ImagePlus className="w-4 h-4 mr-2" />
+                  Gallery
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="rounded-full border-border/70"
+                >
+                  <Camera className="w-4 h-4 mr-2" />
+                  Camera
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-border/50 bg-background/95 backdrop-blur-xl">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-muted-foreground">
+                  {composerMode === 'photo'
+                    ? storyMedia
+                      ? 'Photo ready to share'
+                      : 'Choose a photo to continue'
+                    : 'Your text status is ready when you are'}
+                </p>
+              </div>
+
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setShowCreateDialog(false)}
-                className="text-foreground border-primary/40"
+                disabled={isUploading}
+                className="rounded-full px-5 border-border/70"
               >
                 Cancel
               </Button>
 
               <Button
+                type="button"
                 onClick={createStory}
-                disabled={isUploading || (!storyContent.trim() && !storyMedia)}
+                disabled={
+                  isUploading ||
+                  (composerMode === 'photo' ? !storyMedia : !storyContent.trim())
+                }
+                className="rounded-full px-5 min-w-[132px] shadow-sm transition-all active:scale-[0.97]"
               >
-                {isUploading ? 'Sharing...' : 'Share Story'}
+                {isUploading ? (
+                  <>
+                    <span className="w-4 h-4 mr-2 rounded-full border-2 border-current border-r-transparent animate-spin" />
+                    Sharing
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    Share status
+                  </>
+                )}
               </Button>
             </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleMediaSelect}
-              className="hidden"
-            />
           </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleMediaSelect}
+            className="hidden"
+          />
+
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleMediaSelect}
+            className="hidden"
+          />
         </DialogContent>
       </Dialog>
     </>
