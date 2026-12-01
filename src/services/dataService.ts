@@ -222,7 +222,7 @@ export const dataService = {
       imageUrls: imageUrls,
       videoUrl: data.video_url,
       mediaType: data.media_type as 'text' | 'image' | 'video',
-      textStyle: (data.text_style as PostTextStyle | undefined) || postData.textStyle,
+      textStyle: (('text_style' in data ? data.text_style : undefined) as PostTextStyle | undefined) || postData.textStyle,
       textStylePersisted,
       isReel: data.is_reel,
       likes: [],

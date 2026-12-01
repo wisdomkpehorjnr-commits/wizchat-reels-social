@@ -218,7 +218,7 @@ const CreatePost: React.FC<CreatePostProps> = ({
 
       toast({
         title: 'Success',
-        description: creationResult?.textStylePersisted === false
+        description: creationResult && creationResult.textStylePersisted === false
           ? 'Posted successfully. Custom formatting will persist after the post text-style database migration is applied.'
           : 'Post created successfully!',
         duration: 2000,

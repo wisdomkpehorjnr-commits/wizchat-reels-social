@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 
 type Stats = {
@@ -37,8 +37,11 @@ const add = (set: Set<string>, value: string | null) => {
   if (value) set.add(value)
 }
 
-async function listAll(supabase: ReturnType<typeof createClient>, bucket: string, prefix = ''): Promise<Array<{ path: string; size: number; createdAt?: string }>> {
-  const out: Array<{ path: string; size: number; createdAt?: string }> = []
+type CleanupClient = SupabaseClient<any, 'public', any>
+type StorageFile = { path: string; size: number; createdAt?: string }
+
+async function listAll(supabase: CleanupClient, bucket: string, prefix = ''): Promise<StorageFile[]> {
+  const out: StorageFile[] = []
   let offset = 0
 
   while (true) {
@@ -55,7 +58,7 @@ async function listAll(supabase: ReturnType<typeof createClient>, bucket: string
       const path = prefix ? `${prefix}/${item.name}` : item.name
       const metadata = item.metadata as { size?: number } | null
       if (item.id || typeof metadata?.size === 'number') {
-        out.push({ path, size: Number(metadata?.size ?? 0), createdAt: item.created_at })
+        out.push({ path, size: Number(metadata?.size ?? 0), createdAt: item.created_at ?? undefined })
       } else {
         out.push(...await listAll(supabase, bucket, path))
       }
@@ -68,7 +71,7 @@ async function listAll(supabase: ReturnType<typeof createClient>, bucket: string
   return out
 }
 
-async function removeFiles(supabase: ReturnType<typeof createClient>, bucket: string, files: Array<{ path: string; size: number }>, stats: Stats) {
+async function removeFiles(supabase: CleanupClient, bucket: string, files: Array<{ path: string; size: number }>, stats: Stats) {
   const unique = Array.from(new Map(files.map((file) => [file.path, file])).values())
 
   for (let index = 0; index < unique.length; index += 100) {
