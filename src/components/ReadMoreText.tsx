@@ -18,7 +18,7 @@ const ReadMoreText = ({
 
   const needsTruncation = text.length > maxLength;
 
-  const descriptionClassName = `${className} !text-base !font-[425] !leading-snug`;
+  const descriptionClassName = `${className} !text-base !font-[415] !leading-snug`;
 
   if (!needsTruncation) {
     return (
