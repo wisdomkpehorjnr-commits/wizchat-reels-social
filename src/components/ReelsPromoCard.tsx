@@ -12,14 +12,9 @@ interface ReelsPromoCardProps {
     user?: any;
     viewCount?: number;
   }[];
-  /** Rotating index of this promo card occurrence within the feed */
   promoIndex?: number;
 }
 
-/**
- * Modern Reels preview card for the Home feed.
- * Displays the complete video or image without cropping.
- */
 const ReelsPromoCard: React.FC<ReelsPromoCardProps> = ({
   reels = [],
   promoIndex = 0,
@@ -70,12 +65,12 @@ const ReelsPromoCard: React.FC<ReelsPromoCardProps> = ({
         </span>
       </div>
 
-      {/* Taller preview with complete video visibility */}
-      <div className="relative w-full overflow-hidden bg-black aspect-[4/5] min-h-[460px] max-h-[560px]">
+      {/* Full-width, taller video preview */}
+      <div className="relative w-full overflow-hidden bg-black aspect-[4/5] min-h-[520px] max-h-[620px]">
         {reel?.videoUrl ? (
           <video
             src={`${reel.videoUrl}#t=0.1`}
-            className="absolute inset-0 h-full w-full object-contain"
+            className="absolute inset-0 h-full w-full object-cover"
             muted
             playsInline
             preload="metadata"
@@ -85,27 +80,25 @@ const ReelsPromoCard: React.FC<ReelsPromoCardProps> = ({
           <img
             src={reel.imageUrl}
             alt=""
-            className="absolute inset-0 h-full w-full object-contain"
+            className="absolute inset-0 h-full w-full object-cover"
             loading="lazy"
           />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-primary/15 to-black" />
         )}
 
-        {/* Subtle bottom gradient for readable text */}
+        {/* Bottom readability gradient */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent pointer-events-none" />
 
-        {/* Clean glass play icon - no circle and no animation */}
+        {/* Glass play icon without a surrounding circle or animation */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="flex items-center justify-center text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]">
-            <Play
-              className="h-12 w-12 fill-white/20"
-              strokeWidth={1.8}
-            />
-          </div>
+          <Play
+            className="h-12 w-12 text-white/95 fill-white/20 drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]"
+            strokeWidth={1.8}
+          />
         </div>
 
-        {/* Bottom info */}
+        {/* Bottom information */}
         <div className="absolute inset-x-0 bottom-0 p-4 space-y-2 pointer-events-none">
           {reel?.content && (
             <p className="line-clamp-2 text-sm font-medium leading-relaxed text-white/95 drop-shadow-md">
