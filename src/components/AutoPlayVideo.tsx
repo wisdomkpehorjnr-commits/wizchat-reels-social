@@ -5,25 +5,76 @@ interface AutoPlayVideoProps {
   posterUrl?: string;
 }
 
+type Dimensions = { width: number; height: number };
+
 const DB_NAME = 'wizchat_watched_videos';
 const DB_VERSION = 1;
 const STORE_NAME = 'videos';
-// Card sizing (Facebook-style): the video always fills the full card width, with no side bars.
-// Tall videos are cropped to 4:5 at most, very wide ones to 1.91:1, and the card never gets taller than this.
-const MIN_RATIO = 4 / 5;
-const MAX_RATIO = 1.91;
-const MAX_VIDEO_HEIGHT = 'min(70vh, 560px)';
 
-let activeVideo: HTMLVideoElement | null = null;
+// Card sizing: the card always has the video's own shape, so the whole video is visible
+// (nothing is cropped, stretched or blurred). Landscape videos stay short; portrait videos
+// get a taller card. Only a video taller than 9:16 gets a slightly narrower picture, and on
+// large screens the card is capped at 85% of the screen height so it never runs off the screen.
+const MIN_RATIO = 9 / 16;
+const MAX_VIDEO_HEIGHT = '85vh';
+
+// Autoplay rules: start when at least half of the visible area is covered by the card,
+// stop (and cancel the download) once less than a fifth is still on screen.
+const PLAY_AT = 0.5;
+const STOP_BELOW = 0.2;
+
+// Several cards can be on screen at once, but only one video plays: the card that covers the most
+// of the screen and sits closest to its middle. A playing card keeps playing unless another card
+// is clearly better placed, so videos never flip back and forth while scrolling.
+type Candidate = {
+  coverage: number;
+  centerDistance: number;
+  play: () => void;
+  stop: () => void;
+};
+
+const SWITCH_MARGIN = 0.15;
+const candidates = new Map<object, Candidate>();
+let currentWinner: object | null = null;
+
+function arbitratePlayback() {
+  let best: object | null = null;
+  let bestScore = -Infinity;
+
+  for (const [key, candidate] of Array.from(candidates.entries())) {
+    const isWinner = key === currentWinner;
+
+    if (candidate.coverage < (isWinner ? STOP_BELOW : PLAY_AT)) continue;
+
+    const score = candidate.coverage * 2 - candidate.centerDistance + (isWinner ? SWITCH_MARGIN : 0);
+
+    if (score > bestScore) {
+      best = key;
+      bestScore = score;
+    }
+  }
+
+  if (best === currentWinner) return;
+
+  const previous = currentWinner ? candidates.get(currentWinner) : undefined;
+  currentWinner = best;
+
+  previous?.stop();
+
+  if (best) {
+    candidates.get(best)?.play();
+  }
+}
+
 let databasePromise: Promise<IDBDatabase> | null = null;
 let globalMuted = true;
 
 const registeredVideos = new Set<HTMLVideoElement>();
 const muteListeners = new Set<(muted: boolean) => void>();
-const pendingDownloads = new Map<string, Promise<Blob>>();
 
 // Retain measured dimensions when Home remounts the video component.
-const videoDimensions = new Map<string, { width: number; height: number }>();
+const videoDimensions = new Map<string, Dimensions>();
+const dimensionProbes = new Map<string, Promise<Dimensions | null>>();
 
 function setGlobalMuted(muted: boolean) {
   globalMuted = muted;
@@ -47,7 +98,7 @@ function subscribeToGlobalMute(listener: (muted: boolean) => void) {
 function openVideoDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
 
-  databasePromise = new Promise((resolve, reject) => {
+  databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
     if (!('indexedDB' in window)) {
       reject(new Error('IndexedDB is unavailable'));
       return;
@@ -73,6 +124,7 @@ function openVideoDatabase(): Promise<IDBDatabase> {
   return databasePromise;
 }
 
+// Videos that were already saved on this device still play from the saved copy.
 async function getCachedVideo(url: string): Promise<Blob | null> {
   const database = await openVideoDatabase();
 
@@ -88,74 +140,43 @@ async function getCachedVideo(url: string): Promise<Blob | null> {
   });
 }
 
-async function saveCachedVideo(url: string, blob: Blob): Promise<void> {
-  const database = await openVideoDatabase();
+// Reads only the video's header (width and height) so the card gets the right size before it plays.
+function probeVideoDimensions(url: string): Promise<Dimensions | null> {
+  const existing = dimensionProbes.get(url);
+  if (existing) return existing;
 
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
+  const probe = new Promise<Dimensions | null>((resolve) => {
+    const video = document.createElement('video');
+    let finished = false;
 
-    transaction.objectStore(STORE_NAME).put({
-      url,
-      blob,
-      savedAt: Date.now(),
-    });
+    const finish = (result: Dimensions | null) => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(timer);
+      video.removeAttribute('src');
+      video.load();
+      resolve(result);
+    };
 
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error);
+    const timer = window.setTimeout(() => finish(null), 8000);
+
+    video.preload = 'metadata';
+    video.muted = true;
+    video.onloadedmetadata = () =>
+      finish(
+        video.videoWidth && video.videoHeight
+          ? { width: video.videoWidth, height: video.videoHeight }
+          : null
+      );
+    video.onerror = () => finish(null);
+    video.src = url;
+  }).then((result) => {
+    if (!result) dimensionProbes.delete(url);
+    return result;
   });
-}
 
-async function requestPersistentStorage(): Promise<void> {
-  try {
-    if (navigator.storage?.persist) {
-      await navigator.storage.persist();
-    }
-  } catch {
-    // Playback can continue without persistent storage.
-  }
-}
-
-async function downloadAndCacheVideo(url: string): Promise<Blob> {
-  const existingRequest = pendingDownloads.get(url);
-  if (existingRequest) return existingRequest;
-
-  const download = (async () => {
-    try {
-      const cached = await getCachedVideo(url);
-      if (cached) return cached;
-    } catch {
-      // Try the network if the cache cannot be read.
-    }
-
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`Video download failed: ${response.status}`);
-    }
-
-    const blob = await response.blob();
-
-    if (!blob.size) {
-      throw new Error('The downloaded video is empty');
-    }
-
-    try {
-      await saveCachedVideo(url, blob);
-    } catch (error) {
-      console.warn('Video could not be saved for offline playback:', error);
-    }
-
-    return blob;
-  })();
-
-  pendingDownloads.set(url, download);
-
-  try {
-    return await download;
-  } finally {
-    pendingDownloads.delete(url);
-  }
+  dimensionProbes.set(url, probe);
+  return probe;
 }
 
 export default function AutoPlayVideo({
@@ -167,13 +188,16 @@ export default function AutoPlayVideo({
   const progressRef = useRef<HTMLDivElement>(null);
   const objectUrlRef = useRef<string | null>(null);
   const visibleRef = useRef(false);
-  const loadingRef = useRef(false);
   const mountedRef = useRef(false);
+  const sourceReadyRef = useRef(false);
+  const tokenRef = useRef(0);
+  const keyRef = useRef<object>({});
+  const resumeTimeRef = useRef(0);
 
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [isMuted, setIsMuted] = useState(globalMuted);
-  const [dimensions, setDimensions] = useState(
+  const [dimensions, setDimensions] = useState<Dimensions | null>(
     videoDimensions.get(videoUrl) || null
   );
 
@@ -189,23 +213,38 @@ export default function AutoPlayVideo({
     return () => {
       unsubscribe();
       registeredVideos.delete(video);
-
-      if (activeVideo === video) {
-        activeVideo = null;
-      }
     };
   }, []);
 
+  // Stop everything: pause, forget the source so the browser cancels any download, show the poster again.
   const stopPlayback = useCallback(() => {
+    tokenRef.current += 1;
+
     const video = videoRef.current;
 
     if (video) {
+      if (sourceReadyRef.current && video.currentTime > 0) {
+        resumeTimeRef.current = video.currentTime;
+      }
+
       video.pause();
       video.playbackRate = 1;
+
+      if (video.getAttribute('src')) {
+        video.removeAttribute('src');
+        video.load();
+      }
     }
 
-    if (activeVideo === video) {
-      activeVideo = null;
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+
+    sourceReadyRef.current = false;
+
+    if (mountedRef.current) {
+      setIsLoading(false);
     }
   }, []);
 
@@ -213,89 +252,57 @@ export default function AutoPlayVideo({
     const video = videoRef.current;
 
     if (!video || !visibleRef.current || document.hidden) return;
-    if (loadingRef.current) return;
 
-    if (activeVideo && activeVideo !== video) {
-      activeVideo.pause();
-      activeVideo.playbackRate = 1;
-    }
+    const token = ++tokenRef.current;
 
-    activeVideo = video;
     video.muted = globalMuted;
+    setHasError(false);
 
-    if (!objectUrlRef.current) {
-      loadingRef.current = true;
+    if (!sourceReadyRef.current) {
       setIsLoading(true);
-      setHasError(false);
+
+      let source = videoUrl;
+      let createdObjectUrl: string | null = null;
 
       try {
-        await requestPersistentStorage();
+        const cached = await getCachedVideo(videoUrl);
 
-        const blob = await downloadAndCacheVideo(videoUrl);
-
-        if (
-          !mountedRef.current ||
-          !visibleRef.current ||
-          document.hidden ||
-          activeVideo !== video
-        ) {
-          return;
+        if (cached) {
+          createdObjectUrl = URL.createObjectURL(cached);
+          source = createdObjectUrl;
         }
-
-        const objectUrl = URL.createObjectURL(blob);
-        objectUrlRef.current = objectUrl;
-
-        video.src = objectUrl;
-        video.load();
-      } catch (error) {
-        console.error('Home video loading failed:', error);
-
-        if (mountedRef.current) {
-          setHasError(true);
-        }
-
-        return;
-      } finally {
-        loadingRef.current = false;
-
-        if (mountedRef.current) {
-          setIsLoading(false);
-        }
+      } catch {
+        // No saved copy: stream from the network.
       }
-    }
 
-    if (!visibleRef.current || document.hidden || activeVideo !== video) {
-      return;
-    }
+      // Scrolled away (or another video took over) while we were checking.
+      if (token !== tokenRef.current || !visibleRef.current || document.hidden) {
+        if (createdObjectUrl) URL.revokeObjectURL(createdObjectUrl);
+        return;
+      }
 
-    video.muted = globalMuted;
+      objectUrlRef.current = createdObjectUrl;
+      video.preload = 'auto';
+      video.src = source;
+      sourceReadyRef.current = true;
+    }
 
     try {
       await video.play();
     } catch (error) {
-      console.info('Automatic video playback was not permitted:', error);
+      // Interrupted because the card scrolled away, or the browser blocked autoplay.
+      console.info('Automatic video playback did not start:', error);
     }
   }, [videoUrl]);
 
-  // Restore the remembered dimensions for this video URL.
+  // Reset when the video changes.
   useEffect(() => {
     setDimensions(videoDimensions.get(videoUrl) || null);
     setHasError(false);
+    resumeTimeRef.current = 0;
 
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
-    }
-
-    loadingRef.current = false;
-
-    const video = videoRef.current;
-
-    if (video) {
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-      video.muted = globalMuted;
+    if (progressRef.current) {
+      progressRef.current.style.width = '0%';
     }
   }, [videoUrl]);
 
@@ -318,6 +325,41 @@ export default function AutoPlayVideo({
     };
   }, [posterUrl, videoUrl]);
 
+  // Still don't know the video's shape? Read just its header when the card is close to the screen,
+  // so the card does not jump in size when it starts playing. Skipped when Data Saver is on.
+  useEffect(() => {
+    if (dimensions) return;
+
+    const container = containerRef.current;
+    const saveData = (navigator as any).connection?.saveData;
+
+    if (!container || saveData || !('IntersectionObserver' in window)) return;
+
+    let cancelled = false;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+
+        observer.disconnect();
+
+        probeVideoDimensions(videoUrl).then((measured) => {
+          if (!measured || cancelled) return;
+          videoDimensions.set(videoUrl, measured);
+          setDimensions((current) => current || measured);
+        });
+      },
+      { rootMargin: '800px 0px' }
+    );
+
+    observer.observe(container);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [videoUrl, dimensions]);
+
   const updateProgress = useCallback(() => {
     const video = videoRef.current;
     const bar = progressRef.current;
@@ -325,26 +367,40 @@ export default function AutoPlayVideo({
     bar.style.width = `${(video.currentTime / video.duration) * 100}%`;
   }, []);
 
-  // Save the video's real dimensions as soon as metadata is available.
-  const rememberVideoDimensions = useCallback(() => {
+  // Save the video's real dimensions as soon as metadata is available, and pick up where we left off.
+  const handleLoadedMetadata = useCallback(() => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth || !video.videoHeight) return;
+    if (!video) return;
 
-    const measured = {
-      width: video.videoWidth,
-      height: video.videoHeight,
-    };
+    if (video.videoWidth && video.videoHeight) {
+      const measured = {
+        width: video.videoWidth,
+        height: video.videoHeight,
+      };
 
-    videoDimensions.set(videoUrl, measured);
-    setDimensions(measured);
+      videoDimensions.set(videoUrl, measured);
+      setDimensions(measured);
+    }
+
+    const resumeAt = resumeTimeRef.current;
+
+    if (resumeAt > 0 && Number.isFinite(video.duration) && resumeAt < video.duration - 0.5) {
+      try {
+        video.currentTime = resumeAt;
+      } catch {
+        // Start from the beginning if seeking is not possible.
+      }
+    }
   }, [videoUrl]);
 
-  // Only download when the card is actually being watched.
+  // Play when the card is scrolled onto the screen, stop (and cancel the download) when it is scrolled off.
   useEffect(() => {
     mountedRef.current = true;
 
     const container = containerRef.current;
     if (!container) return;
+
+    const key = keyRef.current;
 
     if (!('IntersectionObserver' in window)) {
       visibleRef.current = true;
@@ -354,31 +410,39 @@ export default function AutoPlayVideo({
         mountedRef.current = false;
         visibleRef.current = false;
         stopPlayback();
-
-        if (objectUrlRef.current) {
-          URL.revokeObjectURL(objectUrlRef.current);
-          objectUrlRef.current = null;
-        }
       };
     }
 
+    const play = () => {
+      visibleRef.current = true;
+      void startPlayback();
+    };
+
+    const stop = () => {
+      visibleRef.current = false;
+      stopPlayback();
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
+        const entry = entries[entries.length - 1];
+        if (!entry) return;
 
-        const isVisible =
-          !!entry?.isIntersecting && entry.intersectionRatio >= 0.6;
+        const viewportHeight = entry.rootBounds?.height || window.innerHeight;
+        const availableHeight = Math.max(1, Math.min(entry.boundingClientRect.height, viewportHeight));
+        const cardMiddle = entry.boundingClientRect.top + entry.boundingClientRect.height / 2;
 
-        visibleRef.current = isVisible;
+        candidates.set(key, {
+          coverage: entry.isIntersecting ? entry.intersectionRect.height / availableHeight : 0,
+          centerDistance: Math.abs(cardMiddle - viewportHeight / 2) / viewportHeight,
+          play,
+          stop,
+        });
 
-        if (isVisible) {
-          void startPlayback();
-        } else {
-          stopPlayback();
-        }
+        arbitratePlayback();
       },
       {
-        threshold: [0, 0.6, 0.85],
+        threshold: Array.from({ length: 21 }, (_, index) => index / 20),
       }
     );
 
@@ -386,18 +450,21 @@ export default function AutoPlayVideo({
 
     return () => {
       mountedRef.current = false;
-      visibleRef.current = false;
       observer.disconnect();
-      stopPlayback();
 
-      if (objectUrlRef.current) {
-        URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = null;
+      candidates.delete(key);
+
+      if (currentWinner === key) {
+        currentWinner = null;
       }
+
+      visibleRef.current = false;
+      stopPlayback();
+      arbitratePlayback();
     };
   }, [startPlayback, stopPlayback]);
 
-  // Pause playback when the app goes into the background.
+  // Stop when the app goes into the background, resume when it comes back and the card is still on screen.
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -422,7 +489,7 @@ export default function AutoPlayVideo({
   };
 
   const naturalRatio = dimensions ? dimensions.width / dimensions.height : 16 / 9;
-  const displayRatio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, naturalRatio));
+  const displayRatio = Math.max(MIN_RATIO, naturalRatio);
 
   return (
     <div
@@ -433,7 +500,7 @@ export default function AutoPlayVideo({
         maxHeight: MAX_VIDEO_HEIGHT,
       }}
     >
-      {isLoading && (
+      {isLoading && !hasError && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/30 border-t-white drop-shadow-lg" />
         </div>
@@ -452,15 +519,21 @@ export default function AutoPlayVideo({
         loop
         preload="none"
         poster={posterUrl}
-        onLoadedMetadata={rememberVideoDimensions}
+        onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={updateProgress}
+        onCanPlay={() => setIsLoading(false)}
+        onPlaying={() => setIsLoading(false)}
+        onWaiting={() => {
+          if (visibleRef.current) setIsLoading(true);
+        }}
         className={`absolute inset-0 block h-full w-full ${hasError ? 'hidden' : ''}`}
         style={{
-          objectFit: 'cover',
+          objectFit: 'contain',
           objectPosition: 'center',
         }}
         onError={() => {
-          if (videoRef.current?.src) {
+          if (videoRef.current?.getAttribute('src')) {
+            setIsLoading(false);
             setHasError(true);
           }
         }}
@@ -513,4 +586,4 @@ export default function AutoPlayVideo({
       )}
     </div>
   );
-}
+  }
