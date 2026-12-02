@@ -11,21 +11,14 @@ const DB_NAME = 'wizchat_watched_videos';
 const DB_VERSION = 1;
 const STORE_NAME = 'videos';
 
-// Card sizing: the card always has the video's own shape, so the whole video is visible
-// (nothing is cropped, stretched or blurred). Landscape videos stay short; portrait videos
-// get a taller card. Only a video taller than 9:16 gets a slightly narrower picture, and on
-// large screens the card is capped at 85% of the screen height so it never runs off the screen.
+// Keep landscape videos natural, while making portrait cards shorter.
 const MIN_RATIO = 9 / 16;
-const MAX_VIDEO_HEIGHT = '85vh';
+const MAX_VIDEO_HEIGHT = '70vh';
 
-// Autoplay rules: start when at least half of the visible area is covered by the card,
-// stop (and cancel the download) once less than a fifth is still on screen.
+// Autoplay rules.
 const PLAY_AT = 0.5;
 const STOP_BELOW = 0.2;
 
-// Several cards can be on screen at once, but only one video plays: the card that covers the most
-// of the screen and sits closest to its middle. A playing card keeps playing unless another card
-// is clearly better placed, so videos never flip back and forth while scrolling.
 type Candidate = {
   coverage: number;
   centerDistance: number;
@@ -72,7 +65,6 @@ let globalMuted = true;
 const registeredVideos = new Set<HTMLVideoElement>();
 const muteListeners = new Set<(muted: boolean) => void>();
 
-// Retain measured dimensions when Home remounts the video component.
 const videoDimensions = new Map<string, Dimensions>();
 const dimensionProbes = new Map<string, Promise<Dimensions | null>>();
 
@@ -124,7 +116,6 @@ function openVideoDatabase(): Promise<IDBDatabase> {
   return databasePromise;
 }
 
-// Videos that were already saved on this device still play from the saved copy.
 async function getCachedVideo(url: string): Promise<Blob | null> {
   const database = await openVideoDatabase();
 
@@ -140,7 +131,6 @@ async function getCachedVideo(url: string): Promise<Blob | null> {
   });
 }
 
-// Reads only the video's header (width and height) so the card gets the right size before it plays.
 function probeVideoDimensions(url: string): Promise<Dimensions | null> {
   const existing = dimensionProbes.get(url);
   if (existing) return existing;
@@ -216,7 +206,6 @@ export default function AutoPlayVideo({
     };
   }, []);
 
-  // Stop everything: pause, forget the source so the browser cancels any download, show the poster again.
   const stopPlayback = useCallback(() => {
     tokenRef.current += 1;
 
@@ -275,7 +264,6 @@ export default function AutoPlayVideo({
         // No saved copy: stream from the network.
       }
 
-      // Scrolled away (or another video took over) while we were checking.
       if (token !== tokenRef.current || !visibleRef.current || document.hidden) {
         if (createdObjectUrl) URL.revokeObjectURL(createdObjectUrl);
         return;
@@ -290,12 +278,10 @@ export default function AutoPlayVideo({
     try {
       await video.play();
     } catch (error) {
-      // Interrupted because the card scrolled away, or the browser blocked autoplay.
       console.info('Automatic video playback did not start:', error);
     }
   }, [videoUrl]);
 
-  // Reset when the video changes.
   useEffect(() => {
     setDimensions(videoDimensions.get(videoUrl) || null);
     setHasError(false);
@@ -306,7 +292,6 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
-  // If the poster is a real image, use its shape right away so the card is the right size before playback.
   useEffect(() => {
     if (!posterUrl || posterUrl.includes('#t=') || videoDimensions.has(videoUrl)) return;
 
@@ -325,8 +310,6 @@ export default function AutoPlayVideo({
     };
   }, [posterUrl, videoUrl]);
 
-  // Still don't know the video's shape? Read just its header when the card is close to the screen,
-  // so the card does not jump in size when it starts playing. Skipped when Data Saver is on.
   useEffect(() => {
     if (dimensions) return;
 
@@ -367,7 +350,6 @@ export default function AutoPlayVideo({
     bar.style.width = `${(video.currentTime / video.duration) * 100}%`;
   }, []);
 
-  // Save the video's real dimensions as soon as metadata is available, and pick up where we left off.
   const handleLoadedMetadata = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -393,7 +375,6 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
-  // Play when the card is scrolled onto the screen, stop (and cancel the download) when it is scrolled off.
   useEffect(() => {
     mountedRef.current = true;
 
@@ -464,7 +445,6 @@ export default function AutoPlayVideo({
     };
   }, [startPlayback, stopPlayback]);
 
-  // Stop when the app goes into the background, resume when it comes back and the card is still on screen.
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -494,7 +474,7 @@ export default function AutoPlayVideo({
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden bg-muted"
+      className="relative w-full overflow-hidden bg-transparent"
       style={{
         aspectRatio: String(displayRatio),
         maxHeight: MAX_VIDEO_HEIGHT,
@@ -528,7 +508,7 @@ export default function AutoPlayVideo({
         }}
         className={`absolute inset-0 block h-full w-full ${hasError ? 'hidden' : ''}`}
         style={{
-          objectFit: 'contain',
+          objectFit: 'cover',
           objectPosition: 'center',
         }}
         onError={() => {
@@ -586,4 +566,4 @@ export default function AutoPlayVideo({
       )}
     </div>
   );
-  }
+                    }
