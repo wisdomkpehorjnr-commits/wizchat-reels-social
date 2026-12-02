@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 
 interface AutoPlayVideoProps {
@@ -9,21 +8,22 @@ interface AutoPlayVideoProps {
 const DB_NAME = 'wizchat_watched_videos';
 const DB_VERSION = 1;
 const STORE_NAME = 'videos';
+const MAX_VIDEO_HEIGHT = 'min(52vh, 420px)';
 
 let activeVideo: HTMLVideoElement | null = null;
 let databasePromise: Promise<IDBDatabase> | null = null;
-
-// One shared sound setting for every autoplay video.
 let globalMuted = true;
 
 const registeredVideos = new Set<HTMLVideoElement>();
 const muteListeners = new Set<(muted: boolean) => void>();
 const pendingDownloads = new Map<string, Promise<Blob>>();
 
+// Retain measured dimensions when Home remounts the video component.
+const videoDimensions = new Map<string, { width: number; height: number }>();
+
 function setGlobalMuted(muted: boolean) {
   globalMuted = muted;
 
-  // Update every mounted video immediately.
   registeredVideos.forEach((video) => {
     video.muted = muted;
   });
@@ -108,13 +108,12 @@ async function requestPersistentStorage(): Promise<void> {
       await navigator.storage.persist();
     }
   } catch {
-    // Playback continues if persistent storage is unavailable.
+    // Playback can continue without persistent storage.
   }
 }
 
 async function downloadAndCacheVideo(url: string): Promise<Blob> {
   const existingRequest = pendingDownloads.get(url);
-
   if (existingRequest) return existingRequest;
 
   const download = (async () => {
@@ -122,7 +121,7 @@ async function downloadAndCacheVideo(url: string): Promise<Blob> {
       const cached = await getCachedVideo(url);
       if (cached) return cached;
     } catch {
-      // Try downloading if the cache cannot be read.
+      // Try the network if the cache cannot be read.
     }
 
     const response = await fetch(url);
@@ -164,13 +163,15 @@ export default function AutoPlayVideo({
   const objectUrlRef = useRef<string | null>(null);
   const visibleRef = useRef(false);
   const loadingRef = useRef(false);
-  const mountedRef = useRef(true);
+  const mountedRef = useRef(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [isMuted, setIsMuted] = useState(globalMuted);
+  const [dimensions, setDimensions] = useState(
+    videoDimensions.get(videoUrl) || null
+  );
 
-  // Register this video with the shared sound controller.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -183,6 +184,10 @@ export default function AutoPlayVideo({
     return () => {
       unsubscribe();
       registeredVideos.delete(video);
+
+      if (activeVideo === video) {
+        activeVideo = null;
+      }
     };
   }, []);
 
@@ -254,11 +259,7 @@ export default function AutoPlayVideo({
       }
     }
 
-    if (
-      !visibleRef.current ||
-      document.hidden ||
-      activeVideo !== video
-    ) {
+    if (!visibleRef.current || document.hidden || activeVideo !== video) {
       return;
     }
 
@@ -271,8 +272,9 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
-  // Reset the player when its URL changes, without resetting global sound.
+  // Restore the remembered dimensions for this video URL.
   useEffect(() => {
+    setDimensions(videoDimensions.get(videoUrl) || null);
     setHasError(false);
 
     if (objectUrlRef.current) {
@@ -282,15 +284,31 @@ export default function AutoPlayVideo({
 
     loadingRef.current = false;
 
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.removeAttribute('src');
-      videoRef.current.load();
-      videoRef.current.muted = globalMuted;
+    const video = videoRef.current;
+
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.muted = globalMuted;
     }
   }, [videoUrl]);
 
-  // Observe visibility so videos only download when watched.
+  // Save the video's real dimensions as soon as metadata is available.
+  const rememberVideoDimensions = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    const measured = {
+      width: video.videoWidth,
+      height: video.videoHeight,
+    };
+
+    videoDimensions.set(videoUrl, measured);
+    setDimensions(measured);
+  }, [videoUrl]);
+
+  // Only download when the card is actually being watched.
   useEffect(() => {
     mountedRef.current = true;
 
@@ -348,7 +366,7 @@ export default function AutoPlayVideo({
     };
   }, [startPlayback, stopPlayback]);
 
-  // Pause when the app is in the background.
+  // Pause playback when the app goes into the background.
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -369,20 +387,22 @@ export default function AutoPlayVideo({
     event.preventDefault();
     event.stopPropagation();
 
-    // One tap changes sound for every autoplay video.
     setGlobalMuted(!globalMuted);
-
-    const video = videoRef.current;
-
-    if (!globalMuted && video && video.paused && visibleRef.current) {
-      void video.play().catch(() => {});
-    }
   };
+
+  const rememberedAspectRatio = dimensions
+    ? `${dimensions.width} / ${dimensions.height}`
+    : '16 / 9';
 
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-visible"
+      className="relative mx-0 w-full overflow-hidden"
+      style={{
+        aspectRatio: rememberedAspectRatio,
+        maxHeight: MAX_VIDEO_HEIGHT,
+        background: 'transparent',
+      }}
     >
       {isLoading && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
@@ -391,7 +411,7 @@ export default function AutoPlayVideo({
       )}
 
       {hasError && (
-        <div className="flex min-h-32 w-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
+        <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-muted-foreground">
           This video is currently unavailable.
         </div>
       )}
@@ -403,12 +423,11 @@ export default function AutoPlayVideo({
         loop
         preload="none"
         poster={posterUrl}
-        className={`block w-full h-auto m-0 p-0 ${hasError ? 'hidden' : ''}`}
+        onLoadedMetadata={rememberVideoDimensions}
+        className={`block h-full w-full ${hasError ? 'hidden' : ''}`}
         style={{
-          width: '100%',
-          height: 'auto',
-          display: hasError ? 'none' : 'block',
           objectFit: 'contain',
+          objectPosition: 'center',
           background: 'transparent',
         }}
         onError={() => {
