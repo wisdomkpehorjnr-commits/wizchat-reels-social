@@ -329,8 +329,15 @@ const Home = () => {
     }
   };
 
-  const regularPosts = useMemo(() => posts.filter(post => !post.isReel && !post.videoUrl && post.mediaType !== 'video'), [posts]);
-  const reelPosts = useMemo(() => posts.filter(post => post.isReel || post.videoUrl || post.mediaType === 'video'), [posts]);
+  // All posts remain in the Home feed, including video posts and Reels.
+  const regularPosts = useMemo(() => posts, [posts]);
+
+  // Keep the Reels collection for the existing Reels promotional cards.
+  const reelPosts = useMemo(
+    () => posts.filter(post => post.isReel || post.videoUrl || post.mediaType === 'video'),
+    [posts]
+  );
+
   const reelRotationOffsetRef = useRef<number>(Math.random());
   const rotatedReelPosts = useMemo(() => {
     if (reelPosts.length <= 1) return reelPosts;
@@ -420,11 +427,28 @@ const Home = () => {
                 const shouldShowReels = position % 8 === 0;
                 const shouldShowPymk = position % 30 === 15;
                 const promoIndex = position / 8 - 1;
+
+                const hasVideo = !!(
+                  post.videoUrl ||
+                  post.mediaType === 'video' ||
+                  post.isReel
+                );
+
                 return (
                   <div key={post.id} data-post-id={post.id} className="space-y-6">
-                    <PostCard post={post} onPostUpdate={loadPosts} />
+                    <PostCard
+                      post={post}
+                      onPostUpdate={loadPosts}
+                      autoPlayVideo={hasVideo}
+                    />
+
                     {shouldShowPymk && <PeopleYouMayKnowCard />}
-                    {shouldShowReels && <ReelsPromoCard reels={rotatedReelPosts} promoIndex={promoIndex} />}
+                    {shouldShowReels && (
+                      <ReelsPromoCard
+                        reels={rotatedReelPosts}
+                        promoIndex={promoIndex}
+                      />
+                    )}
                   </div>
                 );
               })}
