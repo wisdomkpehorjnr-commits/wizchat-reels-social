@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 
 interface AutoPlayVideoProps {
@@ -31,6 +30,8 @@ let currentWinner: object | null = null;
 
 const videoDimensions = new Map<string, Dimensions>();
 const dimensionProbes = new Map<string, Promise<Dimensions | null>>();
+
+// Cache for generated preview frames (persisted across component instances)
 const previewCache = new Map<string, string>();
 
 let databasePromise: Promise<IDBDatabase> | null = null;
@@ -152,26 +153,22 @@ async function saveCachedVideo(url: string, blob: Blob): Promise<void> {
   });
 }
 
-// Generate a small preview image without starting video playback.
-function createVideoPreview(url: string): Promise<string | null> {
-  const cached = previewCache.get(url);
-  if (cached) return Promise.resolve(cached);
-
+// Generate a preview frame from a video blob or URL
+async function generatePreviewFrame(source: string | Blob): Promise<string | null> {
   return new Promise((resolve) => {
     const video = document.createElement('video');
     let finished = false;
+    let objectUrl: string | null = null;
 
     const finish = (result: string | null) => {
       if (finished) return;
       finished = true;
 
       window.clearTimeout(timer);
-
       video.pause();
       video.removeAttribute('src');
       video.load();
-
-      if (result) previewCache.set(url, result);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
 
       resolve(result);
     };
@@ -184,28 +181,19 @@ function createVideoPreview(url: string): Promise<string | null> {
 
       try {
         const canvas = document.createElement('canvas');
-
-        const scale = Math.min(
-          1,
-          640 / video.videoWidth,
-          640 / video.videoHeight
-        );
-
+        const scale = Math.min(1, 640 / video.videoWidth, 640 / video.videoHeight);
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
 
         const context = canvas.getContext('2d');
-
         if (!context) {
           finish(null);
           return;
         }
 
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
         finish(canvas.toDataURL('image/jpeg', 0.82));
       } catch {
-        // Some remote video servers do not permit canvas previews.
         finish(null);
       }
     };
@@ -215,21 +203,58 @@ function createVideoPreview(url: string): Promise<string | null> {
     video.preload = 'metadata';
     video.muted = true;
     video.playsInline = true;
-    video.crossOrigin = 'anonymous';
+    
+    if (typeof source === 'string') {
+      video.crossOrigin = 'anonymous';
+      video.src = source;
+    } else {
+      objectUrl = URL.createObjectURL(source);
+      video.src = objectUrl;
+    }
 
     video.onloadedmetadata = () => {
-      if (video.duration > 0.2 && Number.isFinite(video.duration)) {
-        video.currentTime = Math.min(0.25, video.duration / 2);
-      } else {
-        captureFrame();
-      }
+      // Try to seek to 0.1s for a representative frame, or 0 if too short
+      const targetTime = video.duration > 0.2 ? 0.1 : 0;
+      video.currentTime = targetTime;
     };
 
     video.onseeked = captureFrame;
     video.onerror = () => finish(null);
-
-    video.src = url;
   });
+}
+
+// Get or create a preview for the video URL
+async function getVideoPreview(videoUrl: string, cachedBlob?: Blob | null): Promise<string | null> {
+  // Check memory cache first
+  const cached = previewCache.get(videoUrl);
+  if (cached) return cached;
+
+  let preview: string | null = null;
+
+  // If we have a cached blob (offline), use it to generate preview
+  if (cachedBlob) {
+    preview = await generatePreviewFrame(cachedBlob);
+  } else {
+    // Try to fetch a small portion to generate preview (only works online)
+    try {
+      const response = await fetch(videoUrl, { 
+        headers: { Range: 'bytes=0-65536' } // Fetch first 64KB only
+      });
+      if (response.ok) {
+        const blob = await response.blob();
+        preview = await generatePreviewFrame(blob);
+      }
+    } catch {
+      // Fall back to full URL loading
+      preview = await generatePreviewFrame(videoUrl);
+    }
+  }
+
+  if (preview) {
+    previewCache.set(videoUrl, preview);
+  }
+
+  return preview;
 }
 
 function probeVideoDimensions(url: string): Promise<Dimensions | null> {
@@ -290,12 +315,14 @@ export default function AutoPlayVideo({
   const tokenRef = useRef(0);
   const keyRef = useRef<object>({});
   const resumeTimeRef = useRef(0);
+  const hasDownloadedRef = useRef(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(globalMuted);
 
+  // Initialize preview from cache or generate immediately
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => {
     if (posterUrl && !posterUrl.includes('#t=')) return posterUrl;
     return previewCache.get(videoUrl) || null;
@@ -305,6 +332,7 @@ export default function AutoPlayVideo({
     videoDimensions.get(videoUrl) || null
   );
 
+  // Register for global mute
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -320,27 +348,79 @@ export default function AutoPlayVideo({
     };
   }, []);
 
-  // Load an actual thumbnail, or generate a first-frame preview when one is missing.
+  // Generate or load preview immediately on mount
   useEffect(() => {
     let cancelled = false;
 
-    const actualPoster =
-      posterUrl && !posterUrl.includes('#t=') ? posterUrl : null;
-
-    setPreviewUrl(actualPoster || previewCache.get(videoUrl) || null);
-
-    if (actualPoster || previewCache.has(videoUrl)) return;
-
-    createVideoPreview(videoUrl).then((preview) => {
-      if (!cancelled && preview) {
-        setPreviewUrl(preview);
+    const loadPreview = async () => {
+      // If we have a valid poster URL, use it
+      const actualPoster = posterUrl && !posterUrl.includes('#t=') ? posterUrl : null;
+      if (actualPoster) {
+        setPreviewUrl(actualPoster);
+        return;
       }
-    });
+
+      // Check memory cache
+      const cached = previewCache.get(videoUrl);
+      if (cached) {
+        setPreviewUrl(cached);
+        return;
+      }
+
+      // Check if we have the video cached in IndexedDB for offline preview
+      try {
+        const cachedBlob = await getCachedVideo(videoUrl);
+        if (cachedBlob) {
+          hasDownloadedRef.current = true;
+          const preview = await getVideoPreview(videoUrl, cachedBlob);
+          if (!cancelled && preview) {
+            setPreviewUrl(preview);
+          }
+          return;
+        }
+      } catch {
+        // Ignore IndexedDB errors
+      }
+
+      // Generate from network (online only)
+      if (navigator.onLine) {
+        const preview = await getVideoPreview(videoUrl);
+        if (!cancelled && preview) {
+          setPreviewUrl(preview);
+        }
+      }
+    };
+
+    loadPreview();
 
     return () => {
       cancelled = true;
     };
   }, [videoUrl, posterUrl]);
+
+  // Capture current frame as preview when stopping
+  const captureCurrentFrame = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    try {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 640 / video.videoWidth, 640 / video.videoHeight);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+
+      const context = canvas.getContext('2d');
+      if (!context) return;
+
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      
+      previewCache.set(videoUrl, dataUrl);
+      setPreviewUrl(dataUrl);
+    } catch {
+      // Canvas capture failed (CORS), keep existing preview
+    }
+  }, [videoUrl]);
 
   const stopPlayback = useCallback(() => {
     tokenRef.current += 1;
@@ -351,31 +431,30 @@ export default function AutoPlayVideo({
     const video = videoRef.current;
 
     if (video) {
-      if (sourceReadyRef.current && video.currentTime > 0) {
+      // Capture the frame before stopping if we have a valid frame
+      if (sourceReadyRef.current && video.currentTime > 0 && !video.paused) {
+        captureCurrentFrame();
         resumeTimeRef.current = video.currentTime;
       }
 
       video.pause();
       video.playbackRate = 1;
 
-      if (video.getAttribute('src')) {
+      // Don't remove src if we want to keep the frame
+      // Just pause and keep the source for instant resume
+      if (video.getAttribute('src') && video.currentTime === 0) {
+        // Only clear if at beginning (fresh video)
         video.removeAttribute('src');
         video.load();
+        sourceReadyRef.current = false;
       }
     }
-
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
-    }
-
-    sourceReadyRef.current = false;
 
     if (mountedRef.current) {
       setIsLoading(false);
       setHasStarted(false);
     }
-  }, []);
+  }, [captureCurrentFrame]);
 
   const startPlayback = useCallback(async () => {
     const video = videoRef.current;
@@ -402,7 +481,7 @@ export default function AutoPlayVideo({
         }
 
         // Download and save only when someone actually watches the video.
-        if (!cached) {
+        if (!cached && !hasDownloadedRef.current) {
           const controller = new AbortController();
           downloadAbortRef.current = controller;
 
@@ -427,6 +506,7 @@ export default function AutoPlayVideo({
             }
 
             cached = downloadedBlob;
+            hasDownloadedRef.current = true;
 
             // Save a successful download for future views and offline playback.
             try {
@@ -481,16 +561,19 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
+  // Reset when video URL changes
   useEffect(() => {
     setDimensions(videoDimensions.get(videoUrl) || null);
     setHasError(false);
     resumeTimeRef.current = 0;
+    hasDownloadedRef.current = false;
 
     if (progressRef.current) {
       progressRef.current.style.width = '0%';
     }
   }, [videoUrl]);
 
+  // Probe dimensions
   useEffect(() => {
     if (dimensions) return;
 
@@ -563,6 +646,7 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
+  // Intersection Observer for autoplay
   useEffect(() => {
     mountedRef.current = true;
 
@@ -643,6 +727,7 @@ export default function AutoPlayVideo({
     };
   }, [startPlayback, stopPlayback]);
 
+  // Handle visibility change
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -675,29 +760,32 @@ export default function AutoPlayVideo({
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden bg-transparent"
+      className="relative w-full overflow-hidden bg-black"
       style={{
         aspectRatio: String(displayRatio),
         maxHeight: MAX_VIDEO_HEIGHT,
       }}
     >
-      {/* Always-visible video thumbnail or generated preview. */}
-      {previewUrl && !hasStarted && (
+      {/* Always-visible video preview (poster or captured frame) */}
+      {previewUrl && (
         <img
           src={previewUrl}
           alt="Video preview"
           loading="lazy"
           decoding="async"
           className="absolute inset-0 z-[1] h-full w-full object-cover object-center"
+          style={{ opacity: hasStarted ? 0 : 1 }}
         />
       )}
 
+      {/* Loading spinner */}
       {isLoading && !hasError && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/30 border-t-white drop-shadow-lg" />
         </div>
       )}
 
+      {/* Video element */}
       <video
         ref={videoRef}
         muted={isMuted}
@@ -730,6 +818,7 @@ export default function AutoPlayVideo({
         }}
       />
 
+      {/* Progress bar */}
       {!hasError && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
           <div
@@ -739,6 +828,7 @@ export default function AutoPlayVideo({
         </div>
       )}
 
+      {/* Mute button */}
       {!hasError && (
         <button
           type="button"
