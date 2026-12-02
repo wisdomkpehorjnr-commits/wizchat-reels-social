@@ -31,9 +31,9 @@ export function PostImageGrid({ images, isMobile, onOpen, onLongPressStart, onLo
       onMouseLeave={onLongPressEnd}
       aria-label={`Open photo ${i + 1} of ${images.length}`}
     >
-      <OfflineAwareImage src={img} alt="" wrapperClassName="absolute inset-0" className="absolute inset-0 h-full w-full object-cover" />
+      <OfflineAwareImage src={img} alt="" wrapperClassName="h-full w-full" className="absolute inset-0 h-full w-full object-cover" />
       {i === shown.length - 1 && remaining > 0 && (
-        <span className="absolute inset-0 flex items-center justify-center bg-background/55 backdrop-blur-[2px] text-foreground text-2xl font-bold">
+        <span className="absolute inset-0 flex items-center justify-center bg-media/55 backdrop-blur-[2px] text-media-foreground text-2xl font-bold">
           +{remaining}
         </span>
       )}

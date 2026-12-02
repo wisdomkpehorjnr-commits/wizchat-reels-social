@@ -77,6 +77,14 @@ const mapPostsFromQuery = (rows: any[], currentUserId?: string): Post[] => {
 };
 
 export const dataService = {
+  async getPostById(postId: string): Promise<Post | undefined> {
+    const { data: { user } } = await supabase.auth.getUser();
+    const { data, error } = await supabase.from('posts')
+      .select(POSTS_WITH_RELATIONS_SELECT).eq('id', postId).maybeSingle();
+    if (error) throw error;
+    return data ? mapPostsFromQuery([data], user?.id)[0] : undefined;
+  },
+
   async getPosts(): Promise<Post[]> {
     const { data: { user: currentUser } } = await supabase.auth.getUser();
     

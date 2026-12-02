@@ -273,6 +273,7 @@ export interface Story {
   user: User;
   content?: string;
   mediaUrl?: string;
+  sourcePostId?: string;
   mediaType: 'image' | 'video';
   viewerCount: number;
   views?: StoryView[];

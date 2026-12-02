@@ -1,3 +1,5 @@
+- [x] Preserve Streak story sharpness and link shared stories back to the original feed post; verified full-resolution PNG upload and View more returning to the source post.
+- [x] Keep extra-photo counts white in every theme and verify multi-photo posts appear immediately; verified a real six-photo post without refreshing and white +4 across all four themes, then removed test records.
 - [x] Finish Streak refinements and repair the missing post content build error; verified identical mobile card dimensions, expandable descriptions, tiny Wizchat branding, one backdrop, screenshot download and shared-story playback (test story removed).
 - [x] Bake the blurred glass backdrop into Streak screenshots and shared-story images; verified both exports on a signed-in mobile post, removed the test story, and confirmed a clean build.
 - [ ] Compare Cloud schema, permissions, functions and storage with retained old migration records.

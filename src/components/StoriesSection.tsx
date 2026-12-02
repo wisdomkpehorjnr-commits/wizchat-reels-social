@@ -285,7 +285,11 @@ const StoriesSection: React.FC = () => {
       loadStories(true);
     }).subscribe();
 
+    const refreshSharedStory = () => { void loadStories(true); };
+    window.addEventListener('story-created', refreshSharedStory);
+
     return () => {
+      window.removeEventListener('story-created', refreshSharedStory);
       supabase.removeChannel(channel);
     };
   }, []);
@@ -394,6 +398,7 @@ const StoriesSection: React.FC = () => {
           },
           content: story.content || '',
           mediaUrl: story.media_url,
+          sourcePostId: story.source_post_id || undefined,
           mediaType: story.media_type as 'image' | 'video',
           viewerCount: story.viewer_count || 0,
           expiresAt: new Date(story.expires_at),

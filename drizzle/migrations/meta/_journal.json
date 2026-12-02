@@ -64,6 +64,13 @@
       "when": 1794070250783,
       "tag": "0008_remove_duplicate_news_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796172699494,
+      "tag": "0009_link_streak_stories_to_posts",
+      "breakpoints": true
     }
   ]
 }

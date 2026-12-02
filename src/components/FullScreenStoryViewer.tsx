@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
+import { useNavigate } from 'react-router-dom';
 
 interface StoryGroup {
   userId: string;
@@ -43,7 +44,7 @@ const StoryImage: React.FC<{ src: string }> = ({ src }) => {
     <img
       src={cachedUrl}
       alt="Story"
-      className="w-full h-full object-contain"
+      className="absolute inset-0 w-full h-full object-contain"
       loading="eager"
       decoding="sync"
     />
@@ -59,6 +60,7 @@ const FullScreenStoryViewer: React.FC<FullScreenStoryViewerProps> = ({
 }) => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const storyGroups = useRef<StoryGroup[]>([]);
   const groupMap = useRef<Map<string, number>>(new Map());
@@ -67,8 +69,9 @@ const FullScreenStoryViewer: React.FC<FullScreenStoryViewerProps> = ({
     const groups: StoryGroup[] = [];
     const map = new Map<string, number>();
     stories.forEach(s => {
-      if (map.has(s.userId)) {
-        groups[map.get(s.userId)!].stories.push(s);
+      const existingIndex = map.get(s.userId);
+      if (existingIndex !== undefined) {
+        groups[existingIndex].stories.push(s);
       } else {
         map.set(s.userId, groups.length);
         groups.push({ userId: s.userId, user: s.user, stories: [s] });
@@ -412,7 +415,7 @@ const FullScreenStoryViewer: React.FC<FullScreenStoryViewerProps> = ({
 
       {/* Story content — touch zones for nav + long press */}
       <div
-        className="flex-1 flex items-center justify-center relative select-none"
+        className="flex-1 min-h-0 flex items-center justify-center relative select-none"
         onTouchStart={handlePressStart}
         onTouchEnd={handlePressEnd}
         onMouseDown={handlePressStart}
@@ -448,6 +451,25 @@ const FullScreenStoryViewer: React.FC<FullScreenStoryViewerProps> = ({
           </div>
         )}
       </div>
+
+      {story.sourcePostId && (
+        <div className="absolute bottom-28 inset-x-0 z-50 flex justify-center pointer-events-none">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="pointer-events-auto bg-card/90 text-card-foreground border border-border backdrop-blur-xl text-xs h-8"
+            onClick={(event) => {
+              event.stopPropagation();
+              pauseTimer();
+              onClose();
+              navigate(`/?post=${encodeURIComponent(story.sourcePostId || '')}`);
+              window.dispatchEvent(new CustomEvent('scroll-to-post', { detail: story.sourcePostId }));
+            }}
+          >
+            View more
+          </Button>
+        </div>
+      )}
 
       {/* Caption */}
       {story.content && story.mediaUrl && (

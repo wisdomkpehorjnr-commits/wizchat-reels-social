@@ -20,6 +20,7 @@ import { preloadPostsImages } from '@/services/preloadService';
 import { offlineDataManager } from '@/services/offlineDataManager';
 import type { CreatePostData } from '@/components/CreatePost';
 import type { Post } from '@/types';
+import { mergeFeedResponse } from '@/lib/feedMerge';
 
 // =============================================
 // PERSISTENT MODULE-LEVEL STORE (survives all remounts)
@@ -192,6 +193,13 @@ const Home = () => {
     const handleRefreshHome = () => refreshFeed();
     window.addEventListener('refreshHome', handleRefreshHome);
     const jumpTo = (postId: string) => {
+      setShowSearch(false);
+      if (!homeStore.posts.some(post => post.id === postId)) {
+        void dataService.getPostById(postId).then(post => {
+          if (!post) return;
+          setPosts(current => current.some(item => item.id === post.id) ? current : [post, ...current]);
+        }).catch(() => undefined);
+      }
       let tries = 0;
       const scrollToPost = () => {
         const postElement = document.querySelector(`[data-post-id="${postId}"]`);
@@ -218,6 +226,7 @@ const Home = () => {
 
   const loadPosts = useCallback(async (silent = false) => {
     if (!user || (!tabVisible && hasCachedPosts)) return;
+    const requestedAt = Date.now();
     try {
       if (!silent) setLoading(true);
       setError(null);
@@ -227,7 +236,7 @@ const Home = () => {
       ]);
       const pinnedPosts = postsData.filter(post => pinnedIds.includes(post.id));
       const otherPosts = postsData.filter(post => !pinnedIds.includes(post.id));
-      const sortedPosts = [...pinnedPosts, ...otherPosts];
+      const sortedPosts = mergeFeedResponse([...pinnedPosts, ...otherPosts], homeStore.posts, requestedAt);
       setPosts(sortedPosts);
       homeStore.posts = sortedPosts;
       homeStore.lastFetchTime = Date.now();
@@ -242,13 +251,14 @@ const Home = () => {
   }, [user, hasCachedPosts]);
 
   const refreshFeed = async () => {
+    const requestedAt = Date.now();
     setRefreshing(true);
     setError(null);
     try {
       const [postsData, pinnedIds] = await Promise.all([dataService.getPosts(), dataService.getActivePinnedPosts()]);
       const pinnedPosts = postsData.filter(post => pinnedIds.includes(post.id));
       const otherPosts = postsData.filter(post => !pinnedIds.includes(post.id));
-      const freshPosts = [...pinnedPosts, ...otherPosts];
+      const freshPosts = mergeFeedResponse([...pinnedPosts, ...otherPosts], homeStore.posts, requestedAt);
       setPosts(freshPosts);
       homeStore.posts = freshPosts;
       homeStore.postCount = freshPosts.length;
@@ -274,6 +284,7 @@ const Home = () => {
       user,
       content: postData.content,
       imageUrls: postData.imageUrls,
+      imageUrl: postData.imageUrls?.[0],
       videoUrl: postData.videoUrl,
       mediaType: postData.mediaType,
       textStyle: postData.textStyle,
@@ -291,7 +302,7 @@ const Home = () => {
       setPosts(nextPosts);
     };
 
-    addOptimisticPost([optimisticPost, ...posts]);
+    addOptimisticPost([optimisticPost, ...homeStore.posts]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
       const createdPost = await dataService.createPost(postData);

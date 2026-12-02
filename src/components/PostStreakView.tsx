@@ -154,7 +154,7 @@ const PostStreakView = ({ post, onClose, children }: Props) => {
       // with the camera/share controls excluded by the capture filter above.
       const blob = await dataUrlToBlob(await capture());
       const file = new File([blob], `streak-${post.id}.png`, { type: 'image/png' });
-      const mediaUrl = await MediaService.uploadStoryMedia(file);
+      const mediaUrl = await MediaService.uploadStreakMedia(file);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Authentication is required');
       const { error } = await supabase.from('stories').insert({
@@ -162,8 +162,10 @@ const PostStreakView = ({ post, onClose, children }: Props) => {
         content: '',
         media_url: mediaUrl,
         media_type: 'image',
+        source_post_id: post.id,
       });
       if (error) throw error;
+      window.dispatchEvent(new Event('story-created'));
       toast({ title: 'Shared to your story' });
       onClose();
     } catch {

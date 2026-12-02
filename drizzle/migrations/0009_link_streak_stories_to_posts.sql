@@ -1,0 +1,2 @@
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS source_post_id uuid REFERENCES public.posts(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS stories_source_post_id_idx ON public.stories(source_post_id) WHERE source_post_id IS NOT NULL;

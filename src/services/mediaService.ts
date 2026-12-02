@@ -79,6 +79,12 @@ export class MediaService {
     return this.uploadFile(compressedFile, 'stories');
   }
 
+  // Captured cards contain fine text; preserve their lossless PNG and exact pixels.
+  static async uploadStreakMedia(file: File): Promise<string> {
+    if (file.type !== 'image/png') throw new Error('Streak captures must be PNG images.');
+    return this.uploadFile(file, 'stories', 'streaks');
+  }
+
   static async uploadChatMedia(file: File): Promise<string> {
     if (file.type?.startsWith('image/')) {
       const compressedFile = await this.compressImage(file, 1080, 0.82, this.MAX_IMAGE_BYTES);
