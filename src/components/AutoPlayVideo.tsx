@@ -8,7 +8,11 @@ interface AutoPlayVideoProps {
 const DB_NAME = 'wizchat_watched_videos';
 const DB_VERSION = 1;
 const STORE_NAME = 'videos';
-const MAX_VIDEO_HEIGHT = 'min(52vh, 420px)';
+// Card sizing (Facebook-style): the video always fills the full card width, with no side bars.
+// Tall videos are cropped to 4:5 at most, very wide ones to 1.91:1, and the card never gets taller than this.
+const MIN_RATIO = 4 / 5;
+const MAX_RATIO = 1.91;
+const MAX_VIDEO_HEIGHT = 'min(70vh, 560px)';
 
 let activeVideo: HTMLVideoElement | null = null;
 let databasePromise: Promise<IDBDatabase> | null = null;
@@ -160,6 +164,7 @@ export default function AutoPlayVideo({
 }: AutoPlayVideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   const objectUrlRef = useRef<string | null>(null);
   const visibleRef = useRef(false);
   const loadingRef = useRef(false);
@@ -294,6 +299,32 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
+  // If the poster is a real image, use its shape right away so the card is the right size before playback.
+  useEffect(() => {
+    if (!posterUrl || posterUrl.includes('#t=') || videoDimensions.has(videoUrl)) return;
+
+    let cancelled = false;
+    const image = new Image();
+
+    image.onload = () => {
+      if (cancelled || !image.naturalWidth || !image.naturalHeight) return;
+      setDimensions((current) => current || { width: image.naturalWidth, height: image.naturalHeight });
+    };
+
+    image.src = posterUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [posterUrl, videoUrl]);
+
+  const updateProgress = useCallback(() => {
+    const video = videoRef.current;
+    const bar = progressRef.current;
+    if (!video || !bar || !video.duration) return;
+    bar.style.width = `${(video.currentTime / video.duration) * 100}%`;
+  }, []);
+
   // Save the video's real dimensions as soon as metadata is available.
   const rememberVideoDimensions = useCallback(() => {
     const video = videoRef.current;
@@ -390,18 +421,16 @@ export default function AutoPlayVideo({
     setGlobalMuted(!globalMuted);
   };
 
-  const rememberedAspectRatio = dimensions
-    ? `${dimensions.width} / ${dimensions.height}`
-    : '16 / 9';
+  const naturalRatio = dimensions ? dimensions.width / dimensions.height : 16 / 9;
+  const displayRatio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, naturalRatio));
 
   return (
     <div
       ref={containerRef}
-      className="relative mx-0 w-full overflow-hidden"
+      className="relative w-full overflow-hidden bg-muted"
       style={{
-        aspectRatio: rememberedAspectRatio,
+        aspectRatio: String(displayRatio),
         maxHeight: MAX_VIDEO_HEIGHT,
-        background: 'transparent',
       }}
     >
       {isLoading && (
@@ -424,11 +453,11 @@ export default function AutoPlayVideo({
         preload="none"
         poster={posterUrl}
         onLoadedMetadata={rememberVideoDimensions}
-        className={`block h-full w-full ${hasError ? 'hidden' : ''}`}
+        onTimeUpdate={updateProgress}
+        className={`absolute inset-0 block h-full w-full ${hasError ? 'hidden' : ''}`}
         style={{
-          objectFit: 'contain',
+          objectFit: 'cover',
           objectPosition: 'center',
-          background: 'transparent',
         }}
         onError={() => {
           if (videoRef.current?.src) {
@@ -436,6 +465,12 @@ export default function AutoPlayVideo({
           }
         }}
       />
+
+      {!hasError && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
+          <div ref={progressRef} className="h-full w-0 rounded-r-full bg-primary" />
+        </div>
+      )}
 
       {!hasError && (
         <button
