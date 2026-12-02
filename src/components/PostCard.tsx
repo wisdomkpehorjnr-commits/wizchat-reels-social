@@ -254,10 +254,12 @@ const PostCard = ({
     () => (Array.isArray(post.likes) ? post.likes : []),
     [post.likes]
   );
+
   const initialLikeCount = useMemo(
     () => (typeof post.likeCount === 'number' ? post.likeCount : initialLikes.length),
     [post.likeCount, initialLikes.length]
   );
+
   const initialIsLiked = useMemo(() => !!post.isLiked, [post.isLiked]);
 
   const [isLiked, setIsLiked] = useState(initialIsLiked);
@@ -276,9 +278,18 @@ const PostCard = ({
   const [showShareBoard, setShowShareBoard] = useState(false);
   const [showPinPremium, setShowPinPremium] = useState(false);
 
-  // Follow state for the author of this post.
-  const authorId = post.userId || post.user?.id;
+  // Resolve the author ID from the possible post data shapes.
+  const authorId =
+    post.userId ||
+    post.user_id ||
+    post.user?.id ||
+    post.user?.userId ||
+    post.user?.user_id ||
+    post.authorId ||
+    post.author_id;
+
   const isOwnPost = !!user?.id && user.id === authorId;
+
   const [isFollowingAuthor, setIsFollowingAuthor] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
 
@@ -337,12 +348,14 @@ const PostCard = ({
       }
 
       setIsFollowingAuthor(true);
+
       toast({
         title: 'Following',
         description: `You are now following ${post.user?.name || 'this user'}.`,
       });
     } catch (error) {
       console.error('Unable to follow user:', error);
+
       toast({
         title: "Couldn't follow user",
         description: 'Please check your connection and try again.',
@@ -440,6 +453,7 @@ const PostCard = ({
 
       list.forEach((c) => {
         const parent = c.parentId ? map.get(c.parentId) : undefined;
+
         if (parent) {
           parent.replies.push(c);
         } else {
@@ -486,11 +500,13 @@ const PostCard = ({
           .delete()
           .eq('comment_id', commentId)
           .eq('user_id', user.id);
+
         if (error) throw error;
       } else {
         const { error } = await supabase
           .from('comment_likes')
           .insert({ comment_id: commentId, user_id: user.id });
+
         if (error) throw error;
       }
     } catch (error) {
@@ -519,6 +535,7 @@ const PostCard = ({
       await loadComments();
     } catch (error) {
       console.error('reply failed', error);
+
       toast({
         title: 'Error',
         description: 'Failed to post reply',
@@ -538,9 +555,11 @@ const PostCard = ({
         .eq('user_id', user.id);
 
       if (error) throw error;
+
       await loadComments();
     } catch (error) {
       console.error('delete comment failed', error);
+
       toast({
         title: 'Error',
         description: 'Failed to delete comment',
@@ -611,6 +630,7 @@ const PostCard = ({
       } catch {}
 
       console.error('Error liking post:', error);
+
       toast({
         title: 'Like queued',
         description: 'Your like count will be updated once you are connected',
@@ -634,6 +654,7 @@ const PostCard = ({
       });
     } catch (error) {
       console.error('Error creating comment:', error);
+
       toast({
         title: 'Error',
         description: 'Failed to add comment',
@@ -648,12 +669,14 @@ const PostCard = ({
     try {
       await dataService.deletePost(post.id);
       onPostUpdate();
+
       toast({
         title: 'Success',
         description: 'Post deleted successfully',
       });
     } catch (error) {
       console.error('Error deleting post:', error);
+
       toast({
         title: 'Error',
         description: 'Failed to delete post',
@@ -729,6 +752,7 @@ const PostCard = ({
       });
     } catch (error) {
       console.error('Error updating post:', error);
+
       toast({
         title: 'Error',
         description: 'Failed to update post',
@@ -737,7 +761,7 @@ const PostCard = ({
     }
   };
 
-  const isOptimistic = post.id.startsWith('temp-');
+  const isOptimistic = String(post.id).startsWith('temp-');
 
   return (
     <>
@@ -758,7 +782,7 @@ const PostCard = ({
                 />
               </div>
 
-              {!isOwnPost && user && !streakMode && authorId && (
+              {Boolean(user?.id && authorId && !isOwnPost && !streakMode) && (
                 <Button
                   type="button"
                   size="sm"
@@ -1102,10 +1126,12 @@ const PostCard = ({
           featureName="Pin Post"
           onVerified={async () => {
             await dataService.pinPost(post.id);
+
             toast({
               title: 'Success 🎉',
               description: 'Post pinned for 24 hours!',
             });
+
             onPostUpdate();
           }}
         />
