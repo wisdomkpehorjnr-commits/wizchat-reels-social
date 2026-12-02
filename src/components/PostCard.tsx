@@ -1,6 +1,8 @@
+
 import { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import FbPostActions from '@/components/FbPostActions';
+import AutoPlayVideo from '@/components/AutoPlayVideo';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -43,6 +45,7 @@ interface PostCardProps {
   onPostUpdate: () => void;
   streakMode?: boolean;
   streakFooterHeight?: number;
+  autoPlayVideo?: boolean;
 }
 
 // Offline-aware image component with glass placeholder and automatic caching
@@ -226,7 +229,13 @@ function LazyVideo({ videoUrl, posterUrl, onLongPressStart, onLongPressEnd }: La
   );
 }
 
-const PostCard = ({ post, onPostUpdate, streakMode = false, streakFooterHeight }: PostCardProps) => {
+const PostCard = ({
+  post,
+  onPostUpdate,
+  streakMode = false,
+  streakFooterHeight,
+  autoPlayVideo = false,
+}: PostCardProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -703,13 +712,20 @@ const PostCard = ({ post, onPostUpdate, streakMode = false, streakFooterHeight }
               })()}
 
               {post.videoUrl && (
-                 <LazyVideo
-                   videoUrl={post.videoUrl}
-                   posterUrl={post.imageUrl || `${post.videoUrl}#t=0.5`}
-                   onLongPressStart={() => handleLongPressStart(post.videoUrl, true)}
-                   onLongPressEnd={handleLongPressEnd}
-                 />
-               )}
+                autoPlayVideo ? (
+                  <AutoPlayVideo
+                    videoUrl={post.videoUrl}
+                    posterUrl={post.imageUrl || `${post.videoUrl}#t=0.5`}
+                  />
+                ) : (
+                  <LazyVideo
+                    videoUrl={post.videoUrl}
+                    posterUrl={post.imageUrl || `${post.videoUrl}#t=0.5`}
+                    onLongPressStart={() => handleLongPressStart(post.videoUrl, true)}
+                    onLongPressEnd={handleLongPressEnd}
+                  />
+                )
+              )}
             </div>
           )}
 
@@ -760,7 +776,7 @@ const PostCard = ({ post, onPostUpdate, streakMode = false, streakFooterHeight }
                 className="relative w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl p-5 bg-popover text-popover-foreground border border-border"
                 initial={{ opacity: 0, scale: 0.92, y: 40 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.92, y: 40 }}
+                exit={{ opacity: 0, scale: 0.92, y: 0 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                 onClick={(e) => e.stopPropagation()}
               >
