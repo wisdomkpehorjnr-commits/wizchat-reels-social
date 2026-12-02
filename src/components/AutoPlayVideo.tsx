@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 
 interface AutoPlayVideoProps {
   videoUrl: string;
@@ -13,7 +13,32 @@ const STORE_NAME = 'videos';
 let activeVideo: HTMLVideoElement | null = null;
 let databasePromise: Promise<IDBDatabase> | null = null;
 
+// One shared sound setting for every autoplay video.
+let globalMuted = true;
+
+const registeredVideos = new Set<HTMLVideoElement>();
+const muteListeners = new Set<(muted: boolean) => void>();
 const pendingDownloads = new Map<string, Promise<Blob>>();
+
+function setGlobalMuted(muted: boolean) {
+  globalMuted = muted;
+
+  // Update every mounted video immediately.
+  registeredVideos.forEach((video) => {
+    video.muted = muted;
+  });
+
+  muteListeners.forEach((listener) => listener(muted));
+}
+
+function subscribeToGlobalMute(listener: (muted: boolean) => void) {
+  muteListeners.add(listener);
+  listener(globalMuted);
+
+  return () => {
+    muteListeners.delete(listener);
+  };
+}
 
 function openVideoDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
@@ -83,7 +108,7 @@ async function requestPersistentStorage(): Promise<void> {
       await navigator.storage.persist();
     }
   } catch {
-    // Playback should continue if persistent storage is unavailable.
+    // Playback continues if persistent storage is unavailable.
   }
 }
 
@@ -97,7 +122,7 @@ async function downloadAndCacheVideo(url: string): Promise<Blob> {
       const cached = await getCachedVideo(url);
       if (cached) return cached;
     } catch {
-      // Continue with a network download if IndexedDB is unavailable.
+      // Try downloading if the cache cannot be read.
     }
 
     const response = await fetch(url);
@@ -108,7 +133,6 @@ async function downloadAndCacheVideo(url: string): Promise<Blob> {
 
     const blob = await response.blob();
 
-    // Some servers return application/octet-stream for valid videos.
     if (!blob.size) {
       throw new Error('The downloaded video is empty');
     }
@@ -144,7 +168,23 @@ export default function AutoPlayVideo({
 
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isMuted, setIsMuted] = useState(globalMuted);
+
+  // Register this video with the shared sound controller.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    registeredVideos.add(video);
+    video.muted = globalMuted;
+
+    const unsubscribe = subscribeToGlobalMute(setIsMuted);
+
+    return () => {
+      unsubscribe();
+      registeredVideos.delete(video);
+    };
+  }, []);
 
   const stopPlayback = useCallback(() => {
     const video = videoRef.current;
@@ -171,6 +211,7 @@ export default function AutoPlayVideo({
     }
 
     activeVideo = video;
+    video.muted = globalMuted;
 
     if (!objectUrlRef.current) {
       loadingRef.current = true;
@@ -182,7 +223,6 @@ export default function AutoPlayVideo({
 
         const blob = await downloadAndCacheVideo(videoUrl);
 
-        // Do not attach a downloaded video if this card is no longer active.
         if (
           !mountedRef.current ||
           !visibleRef.current ||
@@ -200,12 +240,17 @@ export default function AutoPlayVideo({
       } catch (error) {
         console.error('Home video loading failed:', error);
 
-        if (mountedRef.current) setHasError(true);
+        if (mountedRef.current) {
+          setHasError(true);
+        }
+
         return;
       } finally {
         loadingRef.current = false;
 
-        if (mountedRef.current) setIsLoading(false);
+        if (mountedRef.current) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -217,6 +262,8 @@ export default function AutoPlayVideo({
       return;
     }
 
+    video.muted = globalMuted;
+
     try {
       await video.play();
     } catch (error) {
@@ -224,17 +271,9 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
-  // Keep the actual video element synchronized with the sound button.
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = isMuted;
-    }
-  }, [isMuted]);
-
-  // Reset the player when the video URL changes.
+  // Reset the player when its URL changes, without resetting global sound.
   useEffect(() => {
     setHasError(false);
-    setIsMuted(true);
 
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
@@ -247,19 +286,20 @@ export default function AutoPlayVideo({
       videoRef.current.pause();
       videoRef.current.removeAttribute('src');
       videoRef.current.load();
+      videoRef.current.muted = globalMuted;
     }
   }, [videoUrl]);
 
+  // Observe visibility so videos only download when watched.
   useEffect(() => {
     mountedRef.current = true;
 
     const container = containerRef.current;
-
     if (!container) return;
 
     if (!('IntersectionObserver' in window)) {
       visibleRef.current = true;
-      startPlayback();
+      void startPlayback();
 
       return () => {
         mountedRef.current = false;
@@ -276,13 +316,14 @@ export default function AutoPlayVideo({
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
+
         const isVisible =
           !!entry?.isIntersecting && entry.intersectionRatio >= 0.6;
 
         visibleRef.current = isVisible;
 
         if (isVisible) {
-          startPlayback();
+          void startPlayback();
         } else {
           stopPlayback();
         }
@@ -307,12 +348,13 @@ export default function AutoPlayVideo({
     };
   }, [startPlayback, stopPlayback]);
 
+  // Pause when the app is in the background.
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
         stopPlayback();
       } else if (visibleRef.current) {
-        startPlayback();
+        void startPlayback();
       }
     };
 
@@ -323,36 +365,33 @@ export default function AutoPlayVideo({
     };
   }, [startPlayback, stopPlayback]);
 
-  const toggleSound = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const toggleSound = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
 
+    // One tap changes sound for every autoplay video.
+    setGlobalMuted(!globalMuted);
+
     const video = videoRef.current;
-    if (!video) return;
 
-    const nextMuted = !video.muted;
-    video.muted = nextMuted;
-    setIsMuted(nextMuted);
-
-    if (!nextMuted && video.paused && visibleRef.current) {
-      video.play().catch(() => {});
+    if (!globalMuted && video && video.paused && visibleRef.current) {
+      void video.play().catch(() => {});
     }
   };
 
   return (
     <div
       ref={containerRef}
-      className="relative mt-2 flex w-full items-center justify-center overflow-hidden rounded-lg bg-black"
-      style={{ maxHeight: '68vh' }}
+      className="relative w-full overflow-visible"
     >
       {isLoading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/70">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/30 border-t-white drop-shadow-lg" />
         </div>
       )}
 
       {hasError && (
-        <div className="flex min-h-32 w-full items-center justify-center px-4 text-center text-sm text-white/75">
+        <div className="flex min-h-32 w-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
           This video is currently unavailable.
         </div>
       )}
@@ -364,10 +403,13 @@ export default function AutoPlayVideo({
         loop
         preload="none"
         poster={posterUrl}
-        className={`block h-auto w-full object-contain ${hasError ? 'hidden' : ''}`}
+        className={`block w-full h-auto m-0 p-0 ${hasError ? 'hidden' : ''}`}
         style={{
-          maxHeight: '68vh',
+          width: '100%',
+          height: 'auto',
+          display: hasError ? 'none' : 'block',
           objectFit: 'contain',
+          background: 'transparent',
         }}
         onError={() => {
           if (videoRef.current?.src) {
@@ -380,9 +422,9 @@ export default function AutoPlayVideo({
         <button
           type="button"
           onClick={toggleSound}
-          aria-label={isMuted ? 'Turn sound on' : 'Mute video'}
-          title={isMuted ? 'Turn sound on' : 'Mute video'}
-          className="absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white shadow-md backdrop-blur-sm transition-transform active:scale-90"
+          aria-label={isMuted ? 'Turn sound on for all videos' : 'Mute all videos'}
+          title={isMuted ? 'Turn sound on for all videos' : 'Mute all videos'}
+          className="absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white shadow-md transition-transform active:scale-90"
         >
           {isMuted ? (
             <svg
