@@ -344,7 +344,7 @@ const PostCard = ({
     } catch (error) {
       console.error('Unable to follow user:', error);
       toast({
-        title: 'Couldn't follow user',
+        title: "Couldn't follow user",
         description: 'Please check your connection and try again.',
         variant: 'destructive',
       });
