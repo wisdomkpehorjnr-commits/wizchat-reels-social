@@ -10,13 +10,9 @@ const DB_NAME = 'wizchat_watched_videos';
 const DB_VERSION = 1;
 const STORE_NAME = 'videos';
 
-// Only one Home-feed video should play at a time.
 let activeVideo: HTMLVideoElement | null = null;
-
-// Avoid opening multiple database connections.
 let databasePromise: Promise<IDBDatabase> | null = null;
 
-// Avoid downloading the same video more than once simultaneously.
 const pendingDownloads = new Map<string, Promise<Blob>>();
 
 function openVideoDatabase(): Promise<IDBDatabase> {
@@ -87,7 +83,7 @@ async function requestPersistentStorage(): Promise<void> {
       await navigator.storage.persist();
     }
   } catch {
-    // Playback must continue even if persistent storage is unavailable.
+    // Playback should continue if persistent storage is unavailable.
   }
 }
 
@@ -97,9 +93,12 @@ async function downloadAndCacheVideo(url: string): Promise<Blob> {
   if (existingRequest) return existingRequest;
 
   const download = (async () => {
-    const cached = await getCachedVideo(url);
-
-    if (cached) return cached;
+    try {
+      const cached = await getCachedVideo(url);
+      if (cached) return cached;
+    } catch {
+      // Continue with a network download if IndexedDB is unavailable.
+    }
 
     const response = await fetch(url);
 
@@ -109,12 +108,11 @@ async function downloadAndCacheVideo(url: string): Promise<Blob> {
 
     const blob = await response.blob();
 
-    if (!blob.size || !blob.type.startsWith('video/')) {
-      throw new Error('The downloaded file is not a valid video');
+    // Some servers return application/octet-stream for valid videos.
+    if (!blob.size) {
+      throw new Error('The downloaded video is empty');
     }
 
-    // Store only after the complete download has succeeded.
-    // No expiry or automatic LRU eviction is applied to this database.
     try {
       await saveCachedVideo(url, blob);
     } catch (error) {
@@ -146,6 +144,7 @@ export default function AutoPlayVideo({
 
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
 
   const stopPlayback = useCallback(() => {
     const video = videoRef.current;
@@ -183,7 +182,13 @@ export default function AutoPlayVideo({
 
         const blob = await downloadAndCacheVideo(videoUrl);
 
-        if (!mountedRef.current || !visibleRef.current || document.hidden) {
+        // Do not attach a downloaded video if this card is no longer active.
+        if (
+          !mountedRef.current ||
+          !visibleRef.current ||
+          document.hidden ||
+          activeVideo !== video
+        ) {
           return;
         }
 
@@ -204,13 +209,44 @@ export default function AutoPlayVideo({
       }
     }
 
-    if (!visibleRef.current || document.hidden) return;
+    if (
+      !visibleRef.current ||
+      document.hidden ||
+      activeVideo !== video
+    ) {
+      return;
+    }
 
     try {
       await video.play();
     } catch (error) {
-      // Some browsers may reject autoplay. Do not show a play button.
       console.info('Automatic video playback was not permitted:', error);
+    }
+  }, [videoUrl]);
+
+  // Keep the actual video element synchronized with the sound button.
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.muted = isMuted;
+    }
+  }, [isMuted]);
+
+  // Reset the player when the video URL changes.
+  useEffect(() => {
+    setHasError(false);
+    setIsMuted(true);
+
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+
+    loadingRef.current = false;
+
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.removeAttribute('src');
+      videoRef.current.load();
     }
   }, [videoUrl]);
 
@@ -219,16 +255,29 @@ export default function AutoPlayVideo({
 
     const container = containerRef.current;
 
-    if (!container || !('IntersectionObserver' in window)) {
+    if (!container) return;
+
+    if (!('IntersectionObserver' in window)) {
+      visibleRef.current = true;
+      startPlayback();
+
       return () => {
         mountedRef.current = false;
+        visibleRef.current = false;
+        stopPlayback();
+
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
+          objectUrlRef.current = null;
+        }
       };
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        const isVisible = !!entry?.isIntersecting && entry.intersectionRatio >= 0.6;
+        const isVisible =
+          !!entry?.isIntersecting && entry.intersectionRatio >= 0.6;
 
         visibleRef.current = isVisible;
 
@@ -274,45 +323,98 @@ export default function AutoPlayVideo({
     };
   }, [startPlayback, stopPlayback]);
 
+  const toggleSound = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    const nextMuted = !video.muted;
+    video.muted = nextMuted;
+    setIsMuted(nextMuted);
+
+    if (!nextMuted && video.paused && visibleRef.current) {
+      video.play().catch(() => {});
+    }
+  };
+
   return (
     <div
       ref={containerRef}
-      className="relative mt-2 w-full overflow-hidden rounded-lg bg-muted"
+      className="relative mt-2 flex w-full items-center justify-center overflow-hidden rounded-lg bg-black"
+      style={{ maxHeight: '68vh' }}
     >
       {isLoading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-muted">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary" />
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/70">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/30 border-t-white" />
         </div>
       )}
 
       {hasError && (
-        <div className="flex min-h-32 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+        <div className="flex min-h-32 w-full items-center justify-center px-4 text-center text-sm text-white/75">
           This video is currently unavailable.
         </div>
       )}
 
       <video
         ref={videoRef}
-        muted
+        muted={isMuted}
         playsInline
         loop
         preload="none"
         poster={posterUrl}
         className={`block h-auto w-full object-contain ${hasError ? 'hidden' : ''}`}
+        style={{
+          maxHeight: '68vh',
+          objectFit: 'contain',
+        }}
         onError={() => {
           if (videoRef.current?.src) {
             setHasError(true);
           }
         }}
-        onEnded={() => {
-          const video = videoRef.current;
-
-          if (video && visibleRef.current && !document.hidden) {
-            video.currentTime = 0;
-            video.play().catch(() => {});
-          }
-        }}
       />
+
+      {!hasError && (
+        <button
+          type="button"
+          onClick={toggleSound}
+          aria-label={isMuted ? 'Turn sound on' : 'Mute video'}
+          title={isMuted ? 'Turn sound on' : 'Mute video'}
+          className="absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white shadow-md backdrop-blur-sm transition-transform active:scale-90"
+        >
+          {isMuted ? (
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+              <path d="m17 9 5 6" />
+              <path d="m22 9-5 6" />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M19 5a10 10 0 0 1 0 14" />
+            </svg>
+          )}
+        </button>
+      )}
     </div>
   );
 }
