@@ -21,9 +21,8 @@ const ChatRoom = () => {
   useEffect(() => {
     const loadChatData = async () => {
       if (!chatId) return;
-      
+
       try {
-        // Prefer server data when online
         if (navigator.onLine) {
           const chats = await dataService.getChats();
           const currentChat = chats.find(c => c.id === chatId);
@@ -32,16 +31,21 @@ const ChatRoom = () => {
           const chatMessages = await dataService.getMessages(chatId);
           setMessages(chatMessages);
         } else {
-          // Offline: load messages from local storage
-          const localMessages = await (await import('@/services/localMessageService')).localMessageService.getMessages(chatId);
+          const localMessages = await (
+            await import('@/services/localMessageService')
+          ).localMessageService.getMessages(chatId);
+
           setMessages(localMessages);
           setChat(null);
         }
       } catch (error) {
         console.error('Error loading chat data:', error);
+
         try {
-          // Fallback to local messages when server requests fail
-          const localMessages = await (await import('@/services/localMessageService')).localMessageService.getMessages(chatId);
+          const localMessages = await (
+            await import('@/services/localMessageService')
+          ).localMessageService.getMessages(chatId);
+
           setMessages(localMessages);
         } catch (e) {
           console.error('Failed to load local messages:', e);
@@ -81,10 +85,10 @@ const ChatRoom = () => {
   if (loading) {
     return (
       <Layout>
-        <div className="max-w-4xl mx-auto h-[calc(100vh-12rem)] flex flex-col">
-          <div className="text-center py-12">
-            <p className="text-muted-foreground">Loading chat...</p>
-          </div>
+        <div className="flex min-h-[calc(100dvh-4rem)] w-full items-center justify-center px-4">
+          <p className="text-sm font-medium text-muted-foreground">
+            Loading chat...
+          </p>
         </div>
       </Layout>
     );
@@ -93,95 +97,134 @@ const ChatRoom = () => {
   if (!chat) {
     return (
       <Layout>
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">Chat not found</p>
-          <Link to="/chat" className="text-primary hover:underline">
-            Back to chats
+        <div className="flex min-h-[calc(100dvh-4rem)] w-full flex-col items-center justify-center gap-3 px-4 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <Users className="h-7 w-7 text-muted-foreground" />
+          </div>
+          <p className="font-semibold text-foreground">Chat not found</p>
+          <p className="text-sm text-muted-foreground">
+            This conversation could not be loaded.
+          </p>
+          <Link to="/chat">
+            <Button className="rounded-full px-6">Back to chats</Button>
           </Link>
         </div>
       </Layout>
     );
   }
 
-  const chatTitle = chat.isGroup 
-    ? chat.name 
-    : chat.participants.find(p => p.id !== 'current-user')?.name;
+  const otherParticipant = chat.participants.find(
+    p => p.id !== 'current-user'
+  );
+
+  const chatTitle = chat.isGroup ? chat.name : otherParticipant?.name;
 
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto h-[calc(100vh-12rem)] flex flex-col">
-        {/* Chat Header */}
-        <Card className="mb-4">
-          <CardContent className="p-4">
-            <div className="flex items-center space-x-4">
-              <Link to="/chat">
-                <Button variant="ghost" size="sm">
-                  <ArrowLeft className="w-4 h-4" />
-                </Button>
-              </Link>
-              
-              <div className="flex items-center space-x-3 flex-1">
-                {chat.isGroup ? (
-                  <div className="w-10 h-10 bg-gradient-primary rounded-full flex items-center justify-center">
-                    <Users className="w-5 h-5 text-primary-foreground" />
-                  </div>
-                ) : (
-                  <Avatar>
-                    <AvatarImage src={chat.participants.find(p => p.id !== 'current-user')?.photoURL} />
-                    <AvatarFallback>
-                      {chat.participants.find(p => p.id !== 'current-user')?.name.charAt(0)}
-                    </AvatarFallback>
-                  </Avatar>
-                )}
-                
-                <div>
-                  <h2 className="font-semibold">{chatTitle}</h2>
-                  {chat.isGroup && (
-                    <p className="text-sm text-muted-foreground">
-                      {chat.participants.length} participants
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <section className="flex h-[calc(100dvh-4rem)] min-h-[32rem] w-full flex-col overflow-hidden bg-background">
+        <header className="z-10 flex w-full shrink-0 items-center gap-3 border-b border-border/70 bg-background/95 px-3 py-3 backdrop-blur sm:px-5 md:px-7">
+          <Link to="/chat" aria-label="Back to chats">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 shrink-0 rounded-full"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          </Link>
 
-        {/* Messages */}
-        <Card className="flex-1 flex flex-col">
-          <CardContent className="flex-1 p-4 overflow-y-auto">
-            <div className="space-y-4">
-              {messages.map((message) => {
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {chat.isGroup ? (
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Users className="h-5 w-5" />
+              </div>
+            ) : (
+              <Avatar className="h-11 w-11 shrink-0 ring-2 ring-primary/15">
+                <AvatarImage src={otherParticipant?.photoURL} />
+                <AvatarFallback>
+                  {otherParticipant?.name?.charAt(0) || '?'}
+                </AvatarFallback>
+              </Avatar>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-base font-bold text-foreground sm:text-lg">
+                {chatTitle || 'Conversation'}
+              </h2>
+              {chat.isGroup && (
+                <p className="text-xs font-medium text-muted-foreground">
+                  {chat.participants.length} participants
+                </p>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 md:px-8 lg:px-12">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+              {messages.length === 0 && (
+                <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+                  <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+                    <Send className="h-6 w-6 text-primary" />
+                  </div>
+                  <p className="font-semibold text-foreground">
+                    Start the conversation
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Send a message to get things going.
+                  </p>
+                </div>
+              )}
+
+              {messages.map(message => {
                 const isOwn = message.userId === 'current-user';
+
                 return (
                   <div
                     key={message.id}
-                    className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
+                    className={`flex w-full ${
+                      isOwn ? 'justify-end' : 'justify-start'
+                    }`}
                   >
-                    <div className={`flex items-end space-x-2 max-w-xs lg:max-w-md ${isOwn ? 'flex-row-reverse space-x-reverse' : ''}`}>
+                    <div
+                      className={`flex max-w-[88%] items-end gap-2 sm:max-w-[75%] md:max-w-[65%] ${
+                        isOwn ? 'flex-row-reverse' : ''
+                      }`}
+                    >
                       {!isOwn && (
-                        <Avatar className="w-6 h-6">
+                        <Avatar className="mb-1 h-7 w-7 shrink-0">
                           <AvatarImage src={message.user.photoURL} />
-                          <AvatarFallback className="text-xs">
+                          <AvatarFallback className="text-[10px]">
                             {message.user.name.charAt(0)}
                           </AvatarFallback>
                         </Avatar>
                       )}
-                      
+
                       <div
-                        className={`px-4 py-2 rounded-2xl ${
+                        className={`min-w-0 rounded-2xl px-4 py-3 shadow-sm ${
                           isOwn
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted'
+                            ? 'rounded-br-md bg-primary text-primary-foreground'
+                            : 'rounded-bl-md border border-border/60 bg-card text-card-foreground'
                         }`}
                       >
                         {chat.isGroup && !isOwn && (
-                          <p className="text-xs font-medium mb-1">
+                          <p className="mb-1 text-xs font-bold text-primary">
                             {message.user.name}
                           </p>
                         )}
-                        <p className="text-sm">{message.content}</p>
-                        <p className={`text-xs mt-1 ${isOwn ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+
+                        <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed sm:text-[15px]">
+                          {message.content}
+                        </p>
+
+                        <p
+                          className={`mt-1.5 text-right text-[10px] font-medium ${
+                            isOwn
+                              ? 'text-primary-foreground/75'
+                              : 'text-muted-foreground'
+                          }`}
+                        >
                           {formatTime(message.timestamp)}
                         </p>
                       </div>
@@ -189,31 +232,39 @@ const ChatRoom = () => {
                   </div>
                 );
               })}
+
               <div ref={messagesEndRef} />
             </div>
-          </CardContent>
+          </div>
 
-          {/* Message Input */}
-          <div className="p-4 border-t">
-            <div className="flex space-x-2">
+          <footer className="w-full shrink-0 border-t border-border/70 bg-background/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5 md:px-8">
+            <form
+              className="mx-auto flex w-full max-w-5xl items-center gap-2"
+              onSubmit={e => {
+                e.preventDefault();
+                handleSendMessage();
+              }}
+            >
               <Input
                 value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                placeholder="Type a message..."
-                onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                className="flex-1"
+                onChange={e => setNewMessage(e.target.value)}
+                placeholder="Write a message..."
+                className="h-12 min-w-0 flex-1 rounded-full border-border/70 bg-muted/50 px-5 text-sm focus-visible:ring-primary"
               />
-              <Button 
-                onClick={handleSendMessage}
+
+              <Button
+                type="submit"
                 disabled={!newMessage.trim()}
-                size="sm"
+                size="icon"
+                className="h-12 w-12 shrink-0 rounded-full shadow-sm"
+                aria-label="Send message"
               >
-                <Send className="w-4 h-4" />
+                <Send className="h-5 w-5" />
               </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
+            </form>
+          </footer>
+        </div>
+      </section>
     </Layout>
   );
 };
