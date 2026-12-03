@@ -1,7 +1,15 @@
+
 import VerifiedBadge from '@/components/VerifiedBadge';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Search, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  Search,
+  UserPlus,
+  Users,
+  Loader2,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -17,6 +25,7 @@ interface FollowUser {
   username: string;
   avatar: string | null;
   bio: string | null;
+  is_verified?: boolean;
 }
 
 const CACHE_KEY_PREFIX = 'wizchat_follow_data_';
@@ -26,7 +35,10 @@ const FollowersFollowing = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState(tab || 'followers');
+
+  const [activeTab, setActiveTab] = useState(
+    tab === 'following' ? 'following' : 'followers'
+  );
   const [followers, setFollowers] = useState<FollowUser[]>([]);
   const [following, setFollowing] = useState<FollowUser[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,112 +48,151 @@ const FollowersFollowing = () => {
 
   const targetUserId = userId || user?.id;
 
-  // Load from cache immediately
+  useEffect(() => {
+    setActiveTab(tab === 'following' ? 'following' : 'followers');
+  }, [tab]);
+
+  // Load cached information immediately.
   useEffect(() => {
     if (!targetUserId) return;
+
     try {
       const cached = localStorage.getItem(CACHE_KEY_PREFIX + targetUserId);
+
       if (cached) {
         const parsed = JSON.parse(cached);
+
         if (parsed.followers) setFollowers(parsed.followers);
         if (parsed.following) setFollowing(parsed.following);
         if (parsed.profileName) setProfileName(parsed.profileName);
-        if (parsed.followingStates) setFollowingStates(parsed.followingStates);
+        if (parsed.followingStates) {
+          setFollowingStates(parsed.followingStates);
+        }
+
         setLoading(false);
       }
-    } catch {}
-  }, [targetUserId]);
-
-  useEffect(() => {
-    if (!targetUserId) return;
-    loadData();
+    } catch (error) {
+      console.warn('Could not load cached follow data:', error);
+    }
   }, [targetUserId]);
 
   const saveToCache = useCallback((data: any) => {
     if (!targetUserId) return;
+
     try {
-      localStorage.setItem(CACHE_KEY_PREFIX + targetUserId, JSON.stringify(data));
-    } catch {}
+      localStorage.setItem(
+        CACHE_KEY_PREFIX + targetUserId,
+        JSON.stringify(data)
+      );
+    } catch (error) {
+      console.warn('Could not save follow data:', error);
+    }
   }, [targetUserId]);
 
-  const loadData = async () => {
-    if (!targetUserId) return;
-    
-    // Only show loading if no cached data
-    if (followers.length === 0 && following.length === 0) {
-      setLoading(true);
+  const loadData = useCallback(async () => {
+    if (!targetUserId || !navigator.onLine) {
+      setLoading(false);
+      return;
     }
 
+    setLoading((previous) =>
+      followers.length === 0 && following.length === 0
+        ? true
+        : previous
+    );
+
     try {
-      // Get profile name
       const { data: profile } = await supabase
         .from('profiles')
         .select('name')
         .eq('id', targetUserId)
         .single();
+
       const name = profile?.name || '';
       setProfileName(name);
 
-      // Get followers — manual join since no FK on follows table
-      const { data: followersRows } = await supabase
+      // Load followers.
+      const { data: followersRows, error: followersError } = await supabase
         .from('follows')
         .select('follower_id')
         .eq('following_id', targetUserId);
 
+      if (followersError) throw followersError;
+
       let loadedFollowers: FollowUser[] = [];
+
       if (followersRows && followersRows.length > 0) {
-        const followerIds = followersRows.map(f => f.follower_id);
-        const { data: followerProfiles } = await supabase
+        const followerIds = followersRows.map((item) => item.follower_id);
+
+        const { data: followerProfiles, error } = await supabase
           .from('profiles')
           .select('id, name, username, avatar, bio, is_verified')
           .in('id', followerIds);
-        loadedFollowers = (followerProfiles || []).map(p => ({
-          id: p.id,
-          name: p.name,
-          username: p.username,
-          avatar: p.avatar,
-          bio: p.bio,
+
+        if (error) throw error;
+
+        loadedFollowers = (followerProfiles || []).map((person) => ({
+          id: person.id,
+          name: person.name || '',
+          username: person.username || '',
+          avatar: person.avatar,
+          bio: person.bio,
+          is_verified: person.is_verified,
         }));
       }
+
       setFollowers(loadedFollowers);
 
-      // Get following — manual join
-      const { data: followingRows } = await supabase
+      // Load following.
+      const { data: followingRows, error: followingError } = await supabase
         .from('follows')
         .select('following_id')
         .eq('follower_id', targetUserId);
 
+      if (followingError) throw followingError;
+
       let loadedFollowing: FollowUser[] = [];
+
       if (followingRows && followingRows.length > 0) {
-        const followingIds = followingRows.map(f => f.following_id);
-        const { data: followingProfiles } = await supabase
+        const followingIds = followingRows.map((item) => item.following_id);
+
+        const { data: followingProfiles, error } = await supabase
           .from('profiles')
           .select('id, name, username, avatar, bio, is_verified')
           .in('id', followingIds);
-        loadedFollowing = (followingProfiles || []).map(p => ({
-          id: p.id,
-          name: p.name,
-          username: p.username,
-          avatar: p.avatar,
-          bio: p.bio,
+
+        if (error) throw error;
+
+        loadedFollowing = (followingProfiles || []).map((person) => ({
+          id: person.id,
+          name: person.name || '',
+          username: person.username || '',
+          avatar: person.avatar,
+          bio: person.bio,
+          is_verified: person.is_verified,
         }));
       }
+
       setFollowing(loadedFollowing);
 
-      // Load current user's follow states
+      // Load the current user's follow states.
       let states: Record<string, boolean> = {};
+
       if (user) {
         const { data: myFollows } = await supabase
           .from('follows')
           .select('following_id')
           .eq('follower_id', user.id);
+
         if (myFollows) {
-          myFollows.forEach(f => { states[f.following_id] = true; });
+          myFollows.forEach((item) => {
+            states[item.following_id] = true;
+          });
         }
       }
+
       setFollowingStates(states);
 
-      // Cache everything
       saveToCache({
         followers: loadedFollowers,
         following: loadedFollowing,
@@ -149,155 +200,280 @@ const FollowersFollowing = () => {
         followingStates: states,
         timestamp: Date.now(),
       });
-    } catch (err) {
-      console.error('Error loading follow data:', err);
+    } catch (error) {
+      console.error('Error loading follow data:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [targetUserId, user, followers.length, following.length, saveToCache]);
 
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Keep the follow button responsive while the request completes.
   const handleFollowToggle = async (targetId: string) => {
-    const isCurrentlyFollowing = followingStates[targetId];
-    setFollowingStates(prev => ({ ...prev, [targetId]: !isCurrentlyFollowing }));
+    const isCurrentlyFollowing = !!followingStates[targetId];
+
+    setFollowingStates((previous) => ({
+      ...previous,
+      [targetId]: !isCurrentlyFollowing,
+    }));
+
     try {
       if (isCurrentlyFollowing) {
         await ProfileService.unfollowUser(targetId);
       } else {
         await ProfileService.followUser(targetId);
       }
-    } catch {
-      setFollowingStates(prev => ({ ...prev, [targetId]: isCurrentlyFollowing }));
-      toast({ title: 'Error', description: 'Failed to update follow status', variant: 'destructive' });
+
+      setFollowingStates((previous) => {
+        const updated = { ...previous };
+
+        saveToCache({
+          followers,
+          following,
+          profileName,
+          followingStates: updated,
+          timestamp: Date.now(),
+        });
+
+        return updated;
+      });
+    } catch (error) {
+      setFollowingStates((previous) => ({
+        ...previous,
+        [targetId]: isCurrentlyFollowing,
+      }));
+
+      toast({
+        title: 'Could not update follow status',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
     }
   };
 
   const filterUsers = (users: FollowUser[]) => {
-    if (!searchTerm.trim()) return users;
-    const term = searchTerm.toLowerCase();
-    return users.filter(u => u.name.toLowerCase().includes(term) || u.username.toLowerCase().includes(term));
+    const term = searchTerm.trim().toLowerCase();
+
+    if (!term) return users;
+
+    return users.filter((person) =>
+      person.name.toLowerCase().includes(term) ||
+      person.username.toLowerCase().includes(term)
+    );
   };
 
-  const renderUserCard = (person: FollowUser) => {
+  const visibleUsers = filterUsers(
+    activeTab === 'followers' ? followers : following
+  );
+
+  const renderUserRow = (person: FollowUser) => {
     const isMe = person.id === user?.id;
-    const isFollowingThem = followingStates[person.id];
+    const isFollowingThem = !!followingStates[person.id];
 
     return (
-      <div
+      <article
         key={person.id}
-        className="flex items-center gap-3 p-3 rounded-xl bg-card/50 hover:bg-accent/50 transition-colors animate-in fade-in duration-200"
+        className="flex min-h-[76px] items-center gap-3 px-3 py-3 transition-colors active:bg-muted/50 sm:px-4"
       >
-        <Avatar
-          className="w-12 h-12 cursor-pointer ring-2 ring-primary/20 hover:ring-primary/50 transition-all"
+        <button
+          type="button"
           onClick={() => navigate(`/profile/${person.id}`)}
+          aria-label={`View ${person.name}'s profile`}
+          className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <AvatarImage src={person.avatar || undefined} />
-          <AvatarFallback className="bg-primary/10 text-primary font-bold">
-            {person.name?.charAt(0)}
-          </AvatarFallback>
-        </Avatar>
+          <Avatar className="h-[50px] w-[50px] ring-1 ring-border/60">
+            <AvatarImage src={person.avatar || undefined} alt={person.name} />
+            <AvatarFallback className="bg-primary/10 font-bold text-primary">
+              {person.name?.charAt(0)?.toUpperCase() || '?'}
+            </AvatarFallback>
+          </Avatar>
+        </button>
 
-        <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/profile/${person.id}`)}>
-          <p className="font-semibold text-sm text-foreground truncate">{person.name}{((person) as any)?.is_verified && <VerifiedBadge size={15} className="ml-1 align-middle" />}</p>
-          <p className="text-xs text-muted-foreground truncate">@{person.username}</p>
+        <button
+          type="button"
+          onClick={() => navigate(`/profile/${person.id}`)}
+          className="min-w-0 flex-1 text-left"
+        >
+          <span className="flex items-center gap-1">
+            <span className="truncate text-sm font-bold text-foreground">
+              {person.name}
+            </span>
+
+            {person.is_verified && (
+              <VerifiedBadge size={15} className="shrink-0" />
+            )}
+          </span>
+
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            @{person.username}
+          </span>
+
           {person.bio && (
-            <p className="text-xs text-muted-foreground/80 truncate mt-0.5">{person.bio}</p>
+            <span className="mt-1 block truncate text-xs text-muted-foreground/80">
+              {person.bio}
+            </span>
           )}
-        </div>
+        </button>
 
         {!isMe && (
           <Button
             size="sm"
             variant={isFollowingThem ? 'secondary' : 'default'}
             onClick={() => handleFollowToggle(person.id)}
-            className="text-xs h-8 px-3 flex-shrink-0 transition-all duration-200"
+            className={`h-9 min-w-[94px] shrink-0 rounded-full px-4 text-xs font-bold transition-transform active:scale-95 ${
+              isFollowingThem ? 'border border-border/60' : ''
+            }`}
           >
-            {isFollowingThem ? '✓ Following' : 'Follow'}
+            {isFollowingThem ? 'Following' : 'Follow'}
           </Button>
         )}
-      </div>
+      </article>
     );
   };
 
   const EmptyState = ({ type }: { type: string }) => (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mb-4">
-        <UserPlus className="w-8 h-8 text-muted-foreground/50" />
+    <div className="flex min-h-[48vh] flex-col items-center justify-center px-6 text-center">
+      <div className="mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full bg-primary/10">
+        <UserPlus className="h-8 w-8 text-primary" />
       </div>
-      <p className="text-muted-foreground font-medium">No {type} yet</p>
-      <p className="text-xs text-muted-foreground/70 mt-1">
-        {type === 'followers' ? 'Share your profile to get followers' : 'Start following people'}
+
+      <h2 className="text-base font-bold text-foreground">
+        {searchTerm
+          ? 'No matching people'
+          : `No ${type} yet`}
+      </h2>
+
+      <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-muted-foreground">
+        {searchTerm
+          ? 'Try searching with a different name or username.'
+          : type === 'followers'
+            ? 'When people follow this profile, they will appear here.'
+            : 'People this account follows will appear here.'}
       </p>
+
+      {searchTerm && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setSearchTerm('')}
+          className="mt-3 rounded-full text-primary"
+        >
+          Clear search
+        </Button>
+      )}
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <div>
-              <p className="font-semibold text-foreground text-sm">{profileName || 'User'}</p>
-            </div>
+    <main className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background">
+
+      {/* Compact native-style header */}
+      <header className="z-20 shrink-0 border-b border-border/50 bg-background/95 backdrop-blur-xl">
+        <div className="mx-auto flex min-h-[60px] w-full max-w-2xl items-center gap-3 px-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted active:scale-95"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-base font-bold text-foreground">
+              {profileName || 'Profile'}
+            </h1>
+            <p className="text-[11px] text-muted-foreground">
+              {followers.length} followers · {following.length} following
+            </p>
           </div>
+
+          <Users className="mr-1 h-5 w-5 shrink-0 text-primary" />
         </div>
 
-        {/* Search */}
-        <div className="px-4 pb-2">
+        {/* Integrated search */}
+        <div className="mx-auto w-full max-w-2xl px-3 pb-3 sm:px-5">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
             <Input
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search..."
-              className="pl-9 h-9 bg-muted/50 border-0"
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search people"
+              aria-label="Search followers and following"
+              className="h-10 rounded-full border-0 bg-muted/70 pl-10 pr-10 text-sm focus-visible:ring-1 focus-visible:ring-primary"
             />
+
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-background"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="px-4">
-          <TabsList className="w-full grid grid-cols-2 bg-transparent h-auto p-0 gap-0">
-            <TabsTrigger
-              value="followers"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-2.5 text-sm"
-            >
-              Followers • {followers.length}
-            </TabsTrigger>
-            <TabsTrigger
-              value="following"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-2.5 text-sm"
-            >
-              Following • {following.length}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+        {/* Native-feeling segmented tabs */}
+        <div className="mx-auto w-full max-w-2xl px-3 sm:px-5">
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            className="w-full"
+          >
+            <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl bg-muted/70 p-1">
+              <TabsTrigger
+                value="followers"
+                className="rounded-lg text-sm font-semibold data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                Followers
+                <span className="ml-1.5 text-xs opacity-70">
+                  {followers.length}
+                </span>
+              </TabsTrigger>
 
-      {/* Content */}
-      <div className="px-4 py-3 space-y-2">
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
-          </div>
-        ) : activeTab === 'followers' ? (
-          filterUsers(followers).length > 0 ? (
-            filterUsers(followers).map(renderUserCard)
+              <TabsTrigger
+                value="following"
+                className="rounded-lg text-sm font-semibold data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                Following
+                <span className="ml-1.5 text-xs opacity-70">
+                  {following.length}
+                </span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        <div className="h-3" />
+      </header>
+
+      {/* Scrollable people list */}
+      <section className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto w-full max-w-2xl pb-8">
+          {loading ? (
+            <div className="flex min-h-[45vh] flex-col items-center justify-center gap-3">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" />
+              <p className="text-xs font-medium text-muted-foreground">
+                Loading people
+              </p>
+            </div>
+          ) : visibleUsers.length > 0 ? (
+            <div className="divide-y divide-border/40">
+              {visibleUsers.map(renderUserRow)}
+            </div>
           ) : (
-            <EmptyState type="followers" />
-          )
-        ) : (
-          filterUsers(following).length > 0 ? (
-            filterUsers(following).map(renderUserCard)
-          ) : (
-            <EmptyState type="following" />
-          )
-        )}
-      </div>
-    </div>
+            <EmptyState type={activeTab} />
+          )}
+        </div>
+      </section>
+    </main>
   );
 };
 
