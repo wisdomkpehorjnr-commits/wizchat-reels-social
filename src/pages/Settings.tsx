@@ -1,16 +1,29 @@
-
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTheme } from '@/contexts/ThemeContext';
 import Layout from '@/components/Layout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -37,10 +50,17 @@ import {
   WifiOff,
   Zap,
   Database,
-  Download,
   Image,
   Video,
-  Mic
+  ChevronRight,
+  Check,
+  Settings2,
+  Smartphone,
+  HardDrive,
+  Palette,
+  Type,
+  ShieldCheck,
+  CircleHelp,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -57,34 +77,190 @@ import {
 import { useMediaOptimization } from '@/hooks/useMediaOptimization';
 import FontSelector from '@/components/FontSelector';
 
+type ThemeValue = 'light' | 'dark' | 'ultra' | 'ghana';
+
+const SettingRow = ({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon?: any;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) => (
+  <div className="flex min-w-0 items-center justify-between gap-4 py-3.5">
+    <div className="flex min-w-0 items-center gap-3">
+      {Icon && (
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-muted/70 text-primary">
+          <Icon className="h-[18px] w-[18px]" />
+        </div>
+      )}
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold leading-tight text-foreground">
+          {title}
+        </p>
+        {description && (
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+    <div className="shrink-0">{children}</div>
+  </div>
+);
+
+const SettingGroup = ({
+  title,
+  description,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  description?: string;
+  icon?: any;
+  children: React.ReactNode;
+}) => (
+  <Card className="overflow-hidden rounded-[24px] border-border/60 bg-card shadow-sm">
+    <div className="flex items-center gap-3 border-b border-border/50 px-4 py-4 sm:px-5">
+      {Icon && (
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Icon className="h-5 w-5" />
+        </div>
+      )}
+      <div className="min-w-0">
+        <h2 className="text-[15px] font-bold text-foreground sm:text-base">
+          {title}
+        </h2>
+        {description && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+    <CardContent className="px-4 py-1 sm:px-5">
+      {children}
+    </CardContent>
+  </Card>
+);
+
+const ActionRow = ({
+  icon: Icon,
+  title,
+  description,
+  onClick,
+  destructive = false,
+}: {
+  icon: any;
+  title: string;
+  description?: string;
+  onClick: () => void;
+  destructive?: boolean;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-muted/60 active:scale-[0.99]"
+  >
+    <div
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+        destructive
+          ? 'bg-destructive/10 text-destructive'
+          : 'bg-muted/70 text-primary'
+      }`}
+    >
+      <Icon className="h-[18px] w-[18px]" />
+    </div>
+    <div className="min-w-0 flex-1">
+      <p
+        className={`text-sm font-semibold ${
+          destructive ? 'text-destructive' : 'text-foreground'
+        }`}
+      >
+        {title}
+      </p>
+      {description && (
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {description}
+        </p>
+      )}
+    </div>
+    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70" />
+  </button>
+);
+
 const ThemeSelector = () => {
   const { themeMode, setThemeMode } = useTheme();
   const { toast } = useToast();
   const { user } = useAuth();
-  const [purchasedThemes, setPurchasedThemes] = useState<string[]>(() => {
-    if (!user?.id) return [];
-    try {
-      return JSON.parse(localStorage.getItem(`purchased-themes-${user.id}`) || '[]');
-    } catch {
-      return [];
-    }
-  });
 
-  const themes = [
-    { value: 'light' as const, label: 'Light', desc: 'Clean & bright', colors: ['#ffffff', '#16a34a', '#f0fdf4'], premium: false },
-    { value: 'dark' as const, label: 'Dark', desc: 'Easy on the eyes', colors: ['#0f172a', '#16a34a', '#1e293b'], premium: false },
-    { value: 'ultra' as const, label: 'Ultra', desc: 'Pure black & white', colors: ['#000000', '#ffffff', '#1a1a1a'], premium: true },
-    { value: 'ghana' as const, label: 'Ghana Pride', desc: 'Red, Gold & Green', colors: ['#ce1126', '#fcd116', '#006b3f'], premium: true },
+  const [purchasedThemes, setPurchasedThemes] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setPurchasedThemes([]);
+      return;
+    }
+
+    try {
+      setPurchasedThemes(
+        JSON.parse(
+          localStorage.getItem(`purchased-themes-${user.id}`) || '[]'
+        )
+      );
+    } catch {
+      setPurchasedThemes([]);
+    }
+  }, [user?.id]);
+
+  const themes: {
+    value: ThemeValue;
+    label: string;
+    description: string;
+    colors: string[];
+    premium: boolean;
+  }[] = [
+    {
+      value: 'light',
+      label: 'Light',
+      description: 'Clean and bright',
+      colors: ['#ffffff', '#16a34a', '#f0fdf4'],
+      premium: false,
+    },
+    {
+      value: 'dark',
+      label: 'Dark',
+      description: 'Comfortable at night',
+      colors: ['#0f172a', '#16a34a', '#1e293b'],
+      premium: false,
+    },
+    {
+      value: 'ultra',
+      label: 'Ultra',
+      description: 'Pure black and white',
+      colors: ['#000000', '#ffffff', '#1a1a1a'],
+      premium: true,
+    },
+    {
+      value: 'ghana',
+      label: 'Ghana Pride',
+      description: 'Red, gold and green',
+      colors: ['#ce1126', '#fcd116', '#006b3f'],
+      premium: true,
+    },
   ];
 
-  const isUnlocked = (theme: typeof themes[0]) =>
-    !theme.premium || purchasedThemes.includes(theme.value);
+  const handleSelect = (theme: typeof themes[number]) => {
+    const unlocked =
+      !theme.premium || purchasedThemes.includes(theme.value);
 
-  const handleThemeClick = (theme: typeof themes[0]) => {
-    if (!isUnlocked(theme)) {
+    if (!unlocked) {
       toast({
-        title: '🔒 Theme Locked',
-        description: 'Purchase from Premium to unlock this theme.',
+        title: 'Theme locked',
+        description: 'Purchase this theme from Premium to unlock it.',
       });
       return;
     }
@@ -93,46 +269,60 @@ const ThemeSelector = () => {
   };
 
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {themes.map((theme) => {
-        const unlocked = isUnlocked(theme);
+        const unlocked =
+          !theme.premium || purchasedThemes.includes(theme.value);
+        const selected = themeMode === theme.value;
 
         return (
           <button
             key={theme.value}
             type="button"
-            onClick={() => handleThemeClick(theme)}
-            className={`relative rounded-2xl border p-3.5 text-left transition-all ${
-              themeMode === theme.value
-                ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                : 'border-border/60 bg-background hover:border-primary/30'
-            } ${!unlocked ? 'opacity-70' : ''}`}
+            onClick={() => handleSelect(theme)}
+            className={`relative flex min-h-[104px] items-center gap-3 rounded-[20px] border p-3.5 text-left transition-all active:scale-[0.98] ${
+              selected
+                ? 'border-primary bg-primary/[0.07] ring-1 ring-primary/30'
+                : 'border-border/60 bg-muted/20 hover:bg-muted/40'
+            } ${!unlocked ? 'opacity-75' : ''}`}
           >
-            <div className="mb-3 flex gap-1.5">
-              {theme.colors.map((color, index) => (
+            <div className="flex shrink-0 flex-col gap-1.5">
+              <div className="flex gap-1.5">
+                {theme.colors.map((color, index) => (
+                  <span
+                    key={index}
+                    className="h-5 w-5 rounded-full border border-black/10"
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </div>
+              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
                 <div
-                  key={index}
-                  className="h-5 w-5 rounded-full border border-border"
-                  style={{ backgroundColor: color }}
+                  className="h-full w-2/3 rounded-full"
+                  style={{ backgroundColor: theme.colors[1] }}
                 />
-              ))}
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              {theme.label}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-foreground">
+                {theme.label}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {theme.description}
+              </p>
               {!unlocked && (
-                <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                  <Lock className="h-3 w-3" />
+                  Premium
+                </span>
               )}
             </div>
 
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              {theme.desc}
-            </div>
-
-            {themeMode === theme.value && unlocked && (
-              <div className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary">
-                <span className="text-xs text-primary-foreground">✓</span>
-              </div>
+            {selected && unlocked && (
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <Check className="h-3.5 w-3.5" />
+              </span>
             )}
           </button>
         );
@@ -151,50 +341,72 @@ const Settings = () => {
     networkInfo,
     cacheSize,
     clearCache: clearMediaCache,
-    isOnWifi
+    isOnWifi,
   } = useMediaOptimization();
 
-  // Read persisted settings synchronously so nothing ever renders as "default".
-  const storedSettings: any = (() => {
+  const getStoredSettings = () => {
     try {
       return JSON.parse(localStorage.getItem('app_settings') || '{}') || {};
     } catch {
       return {};
     }
-  })();
+  };
 
-  const [fontSize, setFontSize] = useState([storedSettings.fontSize ?? 16]);
-  const [notifications, setNotifications] = useState(storedSettings.notifications ?? true);
-  const [soundEnabled, setSoundEnabled] = useState(storedSettings.soundEnabled ?? true);
-  const [vibrationEnabled, setVibrationEnabled] = useState(storedSettings.vibrationEnabled ?? true);
-  const [hideOnlineStatus, setHideOnlineStatus] = useState(storedSettings.hideOnlineStatus ?? false);
-  const [messagePermission, setMessagePermission] = useState(storedSettings.messagePermission ?? 'everyone');
-  const [language, setLanguage] = useState(storedSettings.language ?? 'en');
-  const [highContrast, setHighContrast] = useState(storedSettings.highContrast ?? false);
+  const [storedSettings] = useState(getStoredSettings);
+
+  const [fontSize, setFontSize] = useState([
+    storedSettings.fontSize ?? 16,
+  ]);
+  const [notifications, setNotifications] = useState(
+    storedSettings.notifications ?? true
+  );
+  const [soundEnabled, setSoundEnabled] = useState(
+    storedSettings.soundEnabled ?? true
+  );
+  const [vibrationEnabled, setVibrationEnabled] = useState(
+    storedSettings.vibrationEnabled ?? true
+  );
+  const [hideOnlineStatus, setHideOnlineStatus] = useState(
+    storedSettings.hideOnlineStatus ?? false
+  );
+  const [messagePermission, setMessagePermission] = useState(
+    storedSettings.messagePermission ?? 'everyone'
+  );
+  const [language, setLanguage] = useState(
+    storedSettings.language ?? 'en'
+  );
+  const [highContrast, setHighContrast] = useState(
+    storedSettings.highContrast ?? false
+  );
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-  const [showPasscodeSetup, setShowPasscodeSetup] = useState(false);
-  const [darkMode, setDarkMode] = useState(storedSettings.darkMode ?? 'auto');
 
-  const [reportReason, setReportReason] = useState('');
-  const [reportDetails, setReportDetails] = useState('');
-  const [feedbackText, setFeedbackText] = useState('');
+  const [showPasscodeSetup, setShowPasscodeSetup] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [showContactDialog, setShowContactDialog] = useState(false);
 
-  // Auto-persist every change so settings survive leaving and returning.
+  const [reportReason, setReportReason] = useState('');
+  const [reportDetails, setReportDetails] = useState('');
+  const [feedbackText, setFeedbackText] = useState('');
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+
   useEffect(() => {
-    localStorage.setItem('app_settings', JSON.stringify({
-      fontSize: fontSize[0],
-      notifications,
-      soundEnabled,
-      vibrationEnabled,
-      hideOnlineStatus,
-      messagePermission,
-      language,
-      highContrast,
-      darkMode,
-    }));
+    localStorage.setItem(
+      'app_settings',
+      JSON.stringify({
+        fontSize: fontSize[0],
+        notifications,
+        soundEnabled,
+        vibrationEnabled,
+        hideOnlineStatus,
+        messagePermission,
+        language,
+        highContrast,
+      })
+    );
   }, [
     fontSize,
     notifications,
@@ -204,29 +416,31 @@ const Settings = () => {
     messagePermission,
     language,
     highContrast,
-    darkMode
   ]);
 
-  // LIVE: apply font size to <html> root so all rem-based UI scales smoothly.
   useEffect(() => {
     document.documentElement.style.transition = 'font-size 0.2s ease';
     document.documentElement.style.fontSize = `${fontSize[0]}px`;
   }, [fontSize]);
 
-  // LIVE: apply language + broadcast to i18n subscribers.
   useEffect(() => {
     document.documentElement.lang = language;
-    const rtl = ['ar', 'he', 'fa', 'ur'];
-    document.documentElement.dir = rtl.includes(language) ? 'rtl' : 'ltr';
-    import('@/i18n').then(({ setStoredLang }) => setStoredLang(language as any));
+    document.documentElement.dir = ['ar', 'he', 'fa', 'ur'].includes(language)
+      ? 'rtl'
+      : 'ltr';
+
+    import('@/i18n').then(({ setStoredLang }) => {
+      setStoredLang(language as any);
+    });
   }, [language]);
 
-  // LIVE: apply high-contrast class.
   useEffect(() => {
-    document.documentElement.classList.toggle('high-contrast', highContrast);
+    document.documentElement.classList.toggle(
+      'high-contrast',
+      highContrast
+    );
   }, [highContrast]);
 
-  // Hydrate 2FA state.
   useEffect(() => {
     if (!user?.id) return;
 
@@ -236,40 +450,61 @@ const Settings = () => {
   }, [user?.id]);
 
   const handleSaveSettings = () => {
-    const settings = {
-      fontSize: fontSize[0],
-      notifications,
-      soundEnabled,
-      vibrationEnabled,
-      hideOnlineStatus,
-      messagePermission,
-      language,
-      highContrast,
-      darkMode,
-    };
-
-    localStorage.setItem('app_settings', JSON.stringify(settings));
+    localStorage.setItem(
+      'app_settings',
+      JSON.stringify({
+        fontSize: fontSize[0],
+        notifications,
+        soundEnabled,
+        vibrationEnabled,
+        hideOnlineStatus,
+        messagePermission,
+        language,
+        highContrast,
+      })
+    );
 
     toast({
       title: 'Settings saved',
-      description: 'Your preferences have been updated successfully.',
+      description: 'Your preferences have been updated.',
     });
+  };
+
+  const handleClearMediaCache = async () => {
+    try {
+      await clearMediaCache();
+      toast({
+        title: 'Cache cleared',
+        description: 'Cached media has been removed.',
+      });
+    } catch {
+      toast({
+        title: 'Unable to clear cache',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
+    }
   };
 
   const handleReportProblem = () => {
     if (!reportReason.trim()) {
       toast({
-        title: 'Error',
-        description: 'Please describe the problem.',
-        variant: 'destructive'
+        title: 'Describe the problem',
+        description: 'Please enter a description before submitting.',
+        variant: 'destructive',
       });
       return;
     }
 
-    toast({
-      title: 'Report submitted',
-      description: 'Thank you! Our team will review your report shortly.',
-    });
+    const email = 'wisdomkpehorjnr@gmail.com';
+    const subject = 'WizChat User Report';
+    const body = `Problem: ${reportReason}\n\nDetails: ${
+      reportDetails || 'None provided'
+    }\n\nReported by: ${user?.email || 'Unknown'}`;
+
+    window.location.href = `mailto:${email}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
 
     setReportReason('');
     setReportDetails('');
@@ -278,33 +513,30 @@ const Settings = () => {
   const handleSubmitFeedback = () => {
     if (!feedbackText.trim()) {
       toast({
-        title: 'Error',
-        description: 'Please enter your feedback.',
-        variant: 'destructive'
+        title: 'Enter your feedback',
+        description: 'Please write something before submitting.',
+        variant: 'destructive',
       });
       return;
     }
 
-    toast({
-      title: 'Feedback submitted',
-      description: 'Thank you for helping us improve!',
-    });
+    const email = 'wisdomkpehorjnr@gmail.com';
+    const subject = 'WizChat Feedback';
+    const body = `${feedbackText}\n\nFrom: ${user?.email || 'Unknown'}`;
+
+    window.location.href = `mailto:${email}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
 
     setFeedbackText('');
-  };
-
-  const handleClearCache = () => {
-    toast({
-      title: 'Cache cleared',
-      description: 'App cache has been cleared successfully.',
-    });
   };
 
   const handleDeleteAccount = async () => {
     toast({
       title: 'Account deletion requested',
-      description: 'Your account will be deleted in 7 days. You can cancel this anytime.',
-      variant: 'destructive'
+      description:
+        'Your account deletion request has been noted. Contact support to complete the process.',
+      variant: 'destructive',
     });
 
     setShowDeleteDialog(false);
@@ -316,1145 +548,1038 @@ const Settings = () => {
 
       toast({
         title: 'Logged out from all devices',
-        description: "You've been logged out from all active sessions.",
+        description: 'Your active sessions have been signed out.',
       });
-    } catch (error) {
+    } catch {
       toast({
-        title: 'Error',
-        description: 'Failed to logout from all devices.',
-        variant: 'destructive'
+        title: 'Unable to log out',
+        description: 'Please try again.',
+        variant: 'destructive',
       });
     }
 
     setShowLogoutDialog(false);
   };
 
+  const handlePasswordUpdate = async () => {
+    if (newPassword.length < 6) {
+      toast({
+        title: 'Password too short',
+        description: 'Your password must contain at least 6 characters.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      toast({
+        title: 'Passwords do not match',
+        description: 'Please check both password fields.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setUpdatingPassword(true);
+
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: 'Password updated',
+        description: 'Your password has been changed successfully.',
+      });
+
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (error: any) {
+      toast({
+        title: 'Password update failed',
+        description: error?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
+
+  const handleShareApp = async () => {
+    const shareData = {
+      title: 'WizChat',
+      text: 'Join me on WizChat!',
+      url: window.location.origin,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(
+          `${shareData.text} ${shareData.url}`
+        );
+        toast({
+          title: 'Link copied',
+          description: 'Share the link with your friends.',
+        });
+      } else {
+        toast({
+          title: 'Sharing unavailable',
+          description: 'Your device does not support sharing here.',
+        });
+      }
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        toast({
+          title: 'Unable to share',
+          description: 'Please try again.',
+          variant: 'destructive',
+        });
+      }
+    }
+  };
+
+  const openSupportEmail = () => {
+    window.location.href =
+      'mailto:wisdomkpehorjnr@gmail.com?subject=Support Request';
+    setShowContactDialog(false);
+  };
+
+  const openSupportPhone = () => {
+    window.location.href = 'tel:0503370554';
+    setShowContactDialog(false);
+  };
+
+  const tabs = [
+    { value: 'datasaver', label: 'Data', icon: Zap },
+    { value: 'help', label: 'Help', icon: HelpCircle },
+    { value: 'safety', label: 'Safety', icon: Shield },
+    { value: 'language', label: 'Language', icon: Globe },
+    { value: 'notifications', label: 'Alerts', icon: Bell },
+    { value: 'privacy', label: 'Privacy', icon: Lock },
+    { value: 'account', label: 'Account', icon: UserCog },
+    { value: 'appearance', label: 'Appearance', icon: Palette },
+    { value: 'about', label: 'About', icon: Info },
+  ];
+
   return (
     <Layout>
-      <main className="min-h-[calc(100dvh-4rem)] w-full overflow-x-hidden bg-background pb-6">
-        <div className="mx-auto w-full max-w-none px-3 py-3 sm:px-5 sm:py-4 lg:px-7">
-
-          {/* Compact native settings header */}
-          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border/60 bg-card px-4 py-3 shadow-sm sm:px-5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <UserCog className="h-5 w-5" />
+      <main className="min-h-[100dvh] w-full overflow-x-hidden bg-background pb-8">
+        <div className="mx-auto w-full max-w-[1100px] px-3 pb-8 pt-3 sm:px-5 sm:pt-5 lg:px-7">
+          {/* Page heading */}
+          <div className="mb-5 flex items-center gap-3 px-1">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] bg-primary text-primary-foreground shadow-sm">
+              <Settings2 className="h-6 w-6" />
             </div>
-
             <div className="min-w-0">
-              <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[28px]">
                 Settings
               </h1>
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                Manage your account and preferences
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Make WizChat work the way you like
               </p>
             </div>
           </div>
 
+          {/* Settings navigation */}
           <Tabs defaultValue="datasaver" className="w-full">
-
-            {/* Horizontally scrollable native settings navigation */}
-            <div className="mb-4 w-full overflow-hidden rounded-2xl border border-border/60 bg-muted/40 p-1.5">
-              <TabsList className="flex h-auto w-full min-w-max justify-start gap-1 overflow-x-auto bg-transparent p-0">
-                <TabsTrigger
-                  value="datasaver"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Zap className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Data Saver</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="help"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <HelpCircle className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Help & Support</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="safety"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Shield className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Safety & Reporting</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="language"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Globe className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Languages</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="notifications"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Bell className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Notifications</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="privacy"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Lock className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Privacy</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="account"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <UserCog className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Account</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="appearance"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Moon className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">Appearance</span>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="about"
-                  className="flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
-                >
-                  <Info className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">App Info</span>
-                </TabsTrigger>
+            <div className="sticky top-0 z-20 -mx-3 mb-5 border-b border-border/50 bg-background/95 px-3 py-2 backdrop-blur-xl sm:-mx-5 sm:px-5 lg:-mx-7 lg:px-7">
+              <TabsList className="flex h-auto w-full justify-start gap-1.5 overflow-x-auto rounded-2xl bg-muted/60 p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {tabs.map(({ value, label, icon: Icon }) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className="flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:px-4 sm:text-sm"
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{label}</span>
+                  </TabsTrigger>
+                ))}
               </TabsList>
             </div>
 
-            {/* Data Saver Mode */}
-            <TabsContent value="datasaver" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold sm:text-lg">
-                    <Zap className="h-5 w-5 text-yellow-500" />
-                    Data Saver Mode
-                  </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm">
-                    Reduce mobile data usage by up to 80%. Perfect for users with limited data plans.
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">
-                  {/* Network Status */}
-                  <div className={`flex items-center gap-3 rounded-xl border p-3 ${
+            {/* DATA SAVER */}
+            <TabsContent value="datasaver" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Data Saver"
+                description="Control how WizChat uses your internet data"
+                icon={Zap}
+              >
+                <div
+                  className={`my-3 flex items-center gap-3 rounded-2xl border p-3.5 ${
                     isOnWifi
-                      ? 'border-green-500/30 bg-green-500/10'
-                      : 'border-yellow-500/30 bg-yellow-500/10'
-                  }`}>
+                      ? 'border-green-500/25 bg-green-500/[0.07]'
+                      : 'border-yellow-500/25 bg-yellow-500/[0.07]'
+                  }`}
+                >
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                      isOnWifi
+                        ? 'bg-green-500/10 text-green-600'
+                        : 'bg-yellow-500/10 text-yellow-600'
+                    }`}
+                  >
                     {isOnWifi ? (
-                      <Wifi className="h-5 w-5 text-green-500" />
+                      <Wifi className="h-5 w-5" />
                     ) : (
-                      <WifiOff className="h-5 w-5 text-yellow-500" />
+                      <WifiOff className="h-5 w-5" />
                     )}
-
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold">
-                        {isOnWifi ? 'Connected to WiFi' : 'Using Mobile Data'}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        Network: {networkInfo.effectiveType || networkInfo.speed}
-                        {networkInfo.downlink && ` • ${networkInfo.downlink} Mbps`}
-                      </div>
-                    </div>
                   </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-foreground">
+                      {isOnWifi ? 'Connected to Wi-Fi' : 'Using mobile data'}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {networkInfo.effectiveType || networkInfo.speed}
+                      {networkInfo.downlink
+                        ? ` · ${networkInfo.downlink} Mbps`
+                        : ''}
+                    </p>
+                  </div>
+                  <Badge variant="secondary" className="rounded-lg">
+                    {isOnWifi ? 'Wi-Fi' : 'Cellular'}
+                  </Badge>
+                </div>
 
-                  {/* Main Data Saver Toggle */}
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                        <Zap className="h-5 w-5 text-primary" />
-                      </div>
+                <SettingRow
+                  icon={Zap}
+                  title="Enable Data Saver"
+                  description={
+                    dataSaverSettings.enabled
+                      ? 'Data-saving restrictions are active'
+                      : 'Reduce background media usage'
+                  }
+                >
+                  <Switch
+                    checked={dataSaverSettings.enabled}
+                    onCheckedChange={(checked) =>
+                      updateDataSaverSettings({ enabled: checked })
+                    }
+                  />
+                </SettingRow>
+              </SettingGroup>
 
-                      <div className="min-w-0">
-                        <Label className="text-sm font-bold">
-                          Data Saver Mode
-                        </Label>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {dataSaverSettings.enabled
-                            ? 'Active - Saving your data!'
-                            : 'Enable to reduce data usage'}
-                        </p>
-                      </div>
+              <SettingGroup
+                title="Video and Reels"
+                description="Choose when videos should play and load"
+                icon={Video}
+              >
+                <SettingRow
+                  title="Autoplay on Wi-Fi"
+                  description="Automatically play videos on Wi-Fi"
+                >
+                  <Switch
+                    checked={dataSaverSettings.autoplayOnWifi}
+                    onCheckedChange={(checked) =>
+                      updateDataSaverSettings({ autoplayOnWifi: checked })
+                    }
+                    disabled={dataSaverSettings.enabled}
+                  />
+                </SettingRow>
+                <Separator />
+                <SettingRow
+                  title="Autoplay on mobile data"
+                  description="Videos can use significant mobile data"
+                >
+                  <Switch
+                    checked={dataSaverSettings.autoplayOnCellular}
+                    onCheckedChange={(checked) =>
+                      updateDataSaverSettings({
+                        autoplayOnCellular: checked,
+                      })
+                    }
+                    disabled={dataSaverSettings.enabled}
+                  />
+                </SettingRow>
+                <Separator />
+                <SettingRow
+                  title="Preload videos"
+                  description="Prepare upcoming videos before watching"
+                >
+                  <Switch
+                    checked={dataSaverSettings.preloadVideos}
+                    onCheckedChange={(checked) =>
+                      updateDataSaverSettings({ preloadVideos: checked })
+                    }
+                    disabled={dataSaverSettings.enabled}
+                  />
+                </SettingRow>
+                <Separator />
+                <div className="space-y-2 py-3.5">
+                  <Label className="text-sm font-semibold">
+                    Video quality
+                  </Label>
+                  <Select
+                    value={dataSaverSettings.videoQuality}
+                    onValueChange={(value: any) =>
+                      updateDataSaverSettings({ videoQuality: value })
+                    }
+                    disabled={dataSaverSettings.enabled}
+                  >
+                    <SelectTrigger className="h-12 rounded-2xl bg-muted/30">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">
+                        Auto · Based on network
+                      </SelectItem>
+                      <SelectItem value="1080p">
+                        High · 1080p
+                      </SelectItem>
+                      <SelectItem value="720p">
+                        Medium · 720p
+                      </SelectItem>
+                      <SelectItem value="480p">
+                        Low · 480p
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </SettingGroup>
+
+              <SettingGroup
+                title="Image and Media Downloads"
+                description="Manage automatic media downloads"
+                icon={Image}
+              >
+                <SettingRow
+                  title="Auto-download on Wi-Fi"
+                  description="Download media automatically on Wi-Fi"
+                >
+                  <Switch
+                    checked={dataSaverSettings.autoDownloadOnWifi}
+                    onCheckedChange={(checked) =>
+                      updateDataSaverSettings({
+                        autoDownloadOnWifi: checked,
+                      })
+                    }
+                  />
+                </SettingRow>
+                <Separator />
+                <SettingRow
+                  title="Auto-download on mobile data"
+                  description="May use your mobile data allowance"
+                >
+                  <Switch
+                    checked={dataSaverSettings.autoDownloadOnCellular}
+                    onCheckedChange={(checked) =>
+                      updateDataSaverSettings({
+                        autoDownloadOnCellular: checked,
+                      })
+                    }
+                  />
+                </SettingRow>
+              </SettingGroup>
+
+              <SettingGroup
+                title="Cache and Storage"
+                description="Manage media stored on this device"
+                icon={HardDrive}
+              >
+                <div className="my-3 rounded-2xl bg-muted/50 p-4">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        Cached media
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Available for replay without downloading again
+                      </p>
                     </div>
-
-                    <Switch
-                      checked={dataSaverSettings.enabled}
-                      onCheckedChange={(checked) =>
-                        updateDataSaverSettings({ enabled: checked })
-                      }
+                    <p className="text-lg font-extrabold tabular-nums text-foreground">
+                      {(cacheSize / 1024 / 1024).toFixed(1)}
+                      <span className="ml-1 text-xs font-semibold text-muted-foreground">
+                        MB
+                      </span>
+                    </p>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-background">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{
+                        width: `${Math.min(
+                          (cacheSize / (200 * 1024 * 1024)) * 100,
+                          100
+                        )}%`,
+                      }}
                     />
                   </div>
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    Storage display is an estimate of cached media.
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="mb-3 h-12 w-full rounded-2xl"
+                  onClick={handleClearMediaCache}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Clear Media Cache
+                </Button>
+              </SettingGroup>
 
-                  <Separator />
-
-                  {/* Video Settings */}
-                  <div className="space-y-3">
-                    <h4 className="flex items-center gap-2 text-sm font-bold">
-                      <Video className="h-4 w-4 text-primary" />
-                      Video & Reels Settings
-                    </h4>
-
-                    <div className="space-y-4 rounded-xl bg-muted/30 p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <Label className="text-sm">Autoplay on WiFi</Label>
-                          <p className="text-xs text-muted-foreground">
-                            Videos play automatically on WiFi
-                          </p>
-                        </div>
-                        <Switch
-                          checked={dataSaverSettings.autoplayOnWifi}
-                          onCheckedChange={(checked) =>
-                            updateDataSaverSettings({ autoplayOnWifi: checked })
-                          }
-                          disabled={dataSaverSettings.enabled}
-                        />
-                      </div>
-
-                      <Separator />
-
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <Label className="text-sm">Autoplay on Mobile Data</Label>
-                          <p className="text-xs text-muted-foreground">
-                            ⚠️ Uses significant data
-                          </p>
-                        </div>
-                        <Switch
-                          checked={dataSaverSettings.autoplayOnCellular}
-                          onCheckedChange={(checked) =>
-                            updateDataSaverSettings({ autoplayOnCellular: checked })
-                          }
-                          disabled={dataSaverSettings.enabled}
-                        />
-                      </div>
-
-                      <Separator />
-
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <Label className="text-sm">Preload Videos</Label>
-                          <p className="text-xs text-muted-foreground">
-                            Pre-download next videos
-                          </p>
-                        </div>
-                        <Switch
-                          checked={dataSaverSettings.preloadVideos}
-                          onCheckedChange={(checked) =>
-                            updateDataSaverSettings({ preloadVideos: checked })
-                          }
-                          disabled={dataSaverSettings.enabled}
-                        />
-                      </div>
-
-                      <Separator />
-
-                      <div className="space-y-2">
-                        <Label className="text-sm">Video Quality</Label>
-                        <Select
-                          value={dataSaverSettings.videoQuality}
-                          onValueChange={(value: any) =>
-                            updateDataSaverSettings({ videoQuality: value })
-                          }
-                          disabled={dataSaverSettings.enabled}
-                        >
-                          <SelectTrigger className="h-10 rounded-xl bg-background">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="auto">Auto (Based on network)</SelectItem>
-                            <SelectItem value="1080p">High (1080p) - Uses most data</SelectItem>
-                            <SelectItem value="720p">Medium (720p)</SelectItem>
-                            <SelectItem value="480p">Low (480p) - Saves data</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
+              {dataSaverSettings.enabled && (
+                <div className="rounded-[22px] border border-primary/20 bg-primary/[0.06] p-4">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-primary" />
+                    <p className="text-sm font-bold text-foreground">
+                      Data Saver is active
+                    </p>
                   </div>
-
-                  <Separator />
-
-                  {/* Image & Media Settings */}
-                  <div className="space-y-3">
-                    <h4 className="flex items-center gap-2 text-sm font-bold">
-                      <Image className="h-4 w-4 text-primary" />
-                      Image & Media Download
-                    </h4>
-
-                    <div className="space-y-4 rounded-xl bg-muted/30 p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <Label className="text-sm">Auto-download on WiFi</Label>
-                          <p className="text-xs text-muted-foreground">
-                            Images/videos download automatically
-                          </p>
-                        </div>
-                        <Switch
-                          checked={dataSaverSettings.autoDownloadOnWifi}
-                          onCheckedChange={(checked) =>
-                            updateDataSaverSettings({ autoDownloadOnWifi: checked })
-                          }
-                        />
-                      </div>
-
-                      <Separator />
-
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <Label className="text-sm">Auto-download on Mobile Data</Label>
-                          <p className="text-xs text-muted-foreground">
-                            ⚠️ Not recommended
-                          </p>
-                        </div>
-                        <Switch
-                          checked={dataSaverSettings.autoDownloadOnCellular}
-                          onCheckedChange={(checked) =>
-                            updateDataSaverSettings({ autoDownloadOnCellular: checked })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  {/* Cache Management */}
-                  <div className="space-y-3">
-                    <h4 className="flex items-center gap-2 text-sm font-bold">
-                      <Database className="h-4 w-4 text-primary" />
-                      Cache & Storage
-                    </h4>
-
-                    <div className="rounded-xl bg-muted/40 p-3.5">
-                      <div className="mb-2 flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium">Cached Media</span>
-                        <span className="font-mono text-sm font-semibold">
-                          {(cacheSize / 1024 / 1024).toFixed(1)} MB
-                        </span>
-                      </div>
-
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full bg-primary transition-all"
-                          style={{
-                            width: `${Math.min((cacheSize / (200 * 1024 * 1024)) * 100, 100)}%`
-                          }}
-                        />
-                      </div>
-
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Cached media allows replaying without re-downloading
-                      </p>
-                    </div>
-
-                    <Button
-                      variant="outline"
-                      className="h-11 w-full rounded-xl text-sm"
-                      onClick={async () => {
-                        await clearMediaCache();
-                        toast({
-                          title: 'Cache Cleared',
-                          description: 'All cached media has been removed.'
-                        });
-                      }}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Clear Media Cache
-                    </Button>
-                  </div>
-
-                  {dataSaverSettings.enabled && (
-                    <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-3.5">
-                      <h4 className="mb-2 text-sm font-bold text-green-600 dark:text-green-400">
-                        ✓ Data Saver Active
-                      </h4>
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        <li>• Videos require tap to play</li>
-                        <li>• Video quality reduced to 480p</li>
-                        <li>• No preloading of videos</li>
-                        <li>• Images load as thumbnails first</li>
-                        <li>• Voice notes stream on-demand</li>
-                      </ul>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                  <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
+                    <li>• Videos may require a tap to play.</li>
+                    <li>• Video quality is reduced where supported.</li>
+                    <li>• Video preloading is disabled.</li>
+                    <li>• Media downloads follow your data settings.</li>
+                  </ul>
+                </div>
+              )}
             </TabsContent>
 
-            {/* Help & Support */}
-            <TabsContent value="help" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <HelpCircle className="h-5 w-5 text-primary" />
-                    Help & Support
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Get help and contact support
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                      onClick={() => setShowContactDialog(true)}
-                    >
-                      <MessageCircle className="mr-3 h-5 w-5 text-primary" />
-                      <span className="font-semibold">Contact Support</span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                    >
-                      <HelpCircle className="mr-3 h-5 w-5 text-primary" />
-                      <span className="text-left">
-                        <span className="block font-semibold">View FAQs</span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Find common answers
-                        </span>
-                      </span>
-                    </Button>
-                  </div>
-
+            {/* HELP */}
+            <TabsContent value="help" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Help and Support"
+                description="We're here to help you with WizChat"
+                icon={CircleHelp}
+              >
+                <div className="py-2">
+                  <ActionRow
+                    icon={MessageCircle}
+                    title="Contact Support"
+                    description="Talk to the WizChat support team"
+                    onClick={() => setShowContactDialog(true)}
+                  />
                   <Separator />
+                  <ActionRow
+                    icon={HelpCircle}
+                    title="Frequently Asked Questions"
+                    description="Find answers to common questions"
+                    onClick={() =>
+                      toast({
+                        title: 'FAQs',
+                        description:
+                          'The FAQ section is not available yet.',
+                      })
+                    }
+                  />
+                </div>
+              </SettingGroup>
 
-                  <div className="space-y-3">
-                    <div>
-                      <Label htmlFor="problem" className="text-sm font-bold">
-                        Report a Problem
-                      </Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Tell us about an issue you're experiencing.
-                      </p>
-                    </div>
-
+              <SettingGroup
+                title="Report a Problem"
+                description="Tell us about an issue you are experiencing"
+                icon={AlertTriangle}
+              >
+                <div className="space-y-3 py-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="problem" className="text-sm font-semibold">
+                      Describe the problem
+                    </Label>
                     <Textarea
                       id="problem"
-                      placeholder="Describe the issue you're experiencing..."
                       value={reportReason}
                       onChange={(e) => setReportReason(e.target.value)}
-                      className="min-h-[110px] resize-none rounded-xl text-sm"
+                      placeholder="What happened? Include any useful details..."
+                      className="min-h-[120px] resize-none rounded-2xl bg-muted/30 text-sm"
                     />
-
-                    <Input
-                      placeholder="Additional details (optional)"
-                      value={reportDetails}
-                      onChange={(e) => setReportDetails(e.target.value)}
-                      className="h-10 rounded-xl text-sm"
-                    />
-
-                    <Button
-                      onClick={() => {
-                        if (!reportReason.trim()) {
-                          toast({
-                            title: 'Error',
-                            description: 'Please describe the problem.',
-                            variant: 'destructive'
-                          });
-                          return;
-                        }
-
-                        const email = 'wisdomkpehorjnr@gmail.com';
-                        const subject = 'User Report';
-                        const body = `Problem: ${reportReason}\n\nDetails: ${reportDetails || 'None provided'}\n\nReported by: ${user?.email || 'Unknown'}`;
-
-                        window.location.href =
-                          `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-                        toast({
-                          title: 'Report Sent',
-                          description: 'Thank you! Our team will review your report.'
-                        });
-
-                        setReportReason('');
-                        setReportDetails('');
-                      }}
-                      className="h-12 w-full rounded-xl text-sm font-bold"
-                    >
-                      <AlertTriangle className="mr-2 h-4 w-4" />
-                      Submit Report
-                    </Button>
                   </div>
-                </CardContent>
-              </Card>
+                  <Input
+                    value={reportDetails}
+                    onChange={(e) => setReportDetails(e.target.value)}
+                    placeholder="Additional details (optional)"
+                    className="h-12 rounded-2xl bg-muted/30"
+                  />
+                  <Button
+                    onClick={handleReportProblem}
+                    className="h-12 w-full rounded-2xl font-bold"
+                  >
+                    <Mail className="mr-2 h-4 w-4" />
+                    Send Report
+                  </Button>
+                </div>
+              </SettingGroup>
             </TabsContent>
 
-            {/* Safety & Reporting */}
-            <TabsContent value="safety" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <Shield className="h-5 w-5 text-primary" />
-                    Safety & Reporting
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Manage your safety preferences
-                  </CardDescription>
-                </CardHeader>
+            {/* SAFETY */}
+            <TabsContent value="safety" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Safety and Reporting"
+                description="Help keep WizChat safe for everyone"
+                icon={Shield}
+              >
+                <div className="py-2">
+                  <ActionRow
+                    icon={AlertTriangle}
+                    title="Report a User"
+                    description="Report inappropriate behaviour"
+                    destructive
+                    onClick={() => {
+                      const today = new Date().toLocaleDateString('en-GB');
+                      const subject = 'WizChat User Report';
+                      const body = `${
+                        user?.name || 'A user'
+                      } would like to report someone on ${today}.\n\nReporter: ${
+                        user?.email || 'Unknown'
+                      }`;
 
-                <CardContent className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                      onClick={() => {
-                        const email = 'wisdomkpehorjnr@gmail.com';
-                        const today = new Date().toLocaleDateString('en-GB');
-                        const subject = 'User Report';
-                        const body = `${user?.name || 'A user'} reported someone on the app on ${today}\n\nReporter: ${user?.email || 'Unknown'}`;
-
-                        window.location.href =
-                          `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-                        toast({
-                          title: 'Report Sent',
-                          description: 'User report submitted successfully'
-                        });
-                      }}
-                    >
-                      <AlertTriangle className="mr-3 h-5 w-5" />
-                      <span className="text-left">
-                        <span className="block font-semibold">Report a User</span>
-                        <span className="block text-[11px] font-normal opacity-70">
-                          Report inappropriate behavior
-                        </span>
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                      onClick={() => {
-                        toast({
-                          title: 'Blocked Users',
-                          description: 'No users blocked yet. Long-press a chat to block a user.'
-                        });
-                      }}
-                    >
-                      <Shield className="mr-3 h-5 w-5 text-primary" />
-                      <span className="text-left">
-                        <span className="block font-semibold">Blocked Users</span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Manage your blocked list
-                        </span>
-                      </span>
-                    </Button>
-                  </div>
-
+                      window.location.href = `mailto:wisdomkpehorjnr@gmail.com?subject=${encodeURIComponent(
+                        subject
+                      )}&body=${encodeURIComponent(body)}`;
+                    }}
+                  />
                   <Separator />
+                  <ActionRow
+                    icon={Shield}
+                    title="Blocked Users"
+                    description="Manage people you have blocked"
+                    onClick={() =>
+                      toast({
+                        title: 'Blocked Users',
+                        description:
+                          'Open a conversation and use its block option to manage blocked users.',
+                      })
+                    }
+                  />
+                </div>
+              </SettingGroup>
 
-                  <div className="space-y-3">
-                    <h4 className="text-sm font-bold">Safety Guide</h4>
-
-                    <div className="space-y-3 rounded-xl bg-muted/40 p-3.5">
-                      {[
-                        'Never share personal information with strangers',
-                        'Report suspicious behavior immediately',
-                        'Use strong, unique passwords',
-                        'Enable two-factor authentication',
-                        'Be cautious of phishing attempts',
-                      ].map((item) => (
-                        <p
-                          key={item}
-                          className="flex items-start gap-2.5 text-sm text-foreground/90"
-                        >
-                          <Shield className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                          {item}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* Language & Accessibility */}
-            <TabsContent value="language" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <Globe className="h-5 w-5 text-primary" />
-                    Language & Accessibility
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Customize your experience
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="space-y-2">
-                    <Label htmlFor="language" className="text-sm font-semibold">
-                      App Language
-                    </Label>
-
-                    <Select value={language} onValueChange={setLanguage}>
-                      <SelectTrigger id="language" className="h-11 rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="en">English</SelectItem>
-                        <SelectItem value="es">Español</SelectItem>
-                        <SelectItem value="fr">Français</SelectItem>
-                        <SelectItem value="de">Deutsch</SelectItem>
-                        <SelectItem value="zh">中文</SelectItem>
-                        <SelectItem value="ja">日本語</SelectItem>
-                        <SelectItem value="ar">العربية</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <Separator />
-
-                  <div className="space-y-3 rounded-xl bg-muted/30 p-3.5">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-sm font-semibold">
-                        Font Size
-                      </Label>
-                      <Badge variant="secondary" className="rounded-lg">
-                        {fontSize[0]}px
-                      </Badge>
-                    </div>
-
-                    <Slider
-                      value={fontSize}
-                      onValueChange={setFontSize}
-                      min={12}
-                      max={24}
-                      step={1}
-                      className="w-full"
-                    />
-
-                    <div className="flex justify-between text-[11px] text-muted-foreground">
-                      <span>Small</span>
-                      <span>Large</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border/50 p-3.5">
-                    <div className="min-w-0">
-                      <Label className="text-sm font-semibold">
-                        High Contrast Mode
-                      </Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Improve visibility
+              <SettingGroup
+                title="Safety Guide"
+                description="A few important ways to protect yourself"
+                icon={ShieldCheck}
+              >
+                <div className="space-y-3 py-4">
+                  {[
+                    'Never share sensitive personal information with strangers.',
+                    'Report suspicious behaviour when you encounter it.',
+                    'Use a strong and unique password.',
+                    'Enable an additional account security option.',
+                    'Be careful with unknown links and suspicious messages.',
+                  ].map((item) => (
+                    <div key={item} className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Check className="h-3.5 w-3.5" />
+                      </div>
+                      <p className="text-sm leading-relaxed text-foreground/90">
+                        {item}
                       </p>
                     </div>
+                  ))}
+                </div>
+              </SettingGroup>
+            </TabsContent>
 
+            {/* LANGUAGE */}
+            <TabsContent value="language" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Language"
+                description="Choose the language used throughout the app"
+                icon={Globe}
+              >
+                <div className="space-y-2 py-4">
+                  <Label htmlFor="language" className="text-sm font-semibold">
+                    App Language
+                  </Label>
+                  <Select value={language} onValueChange={setLanguage}>
+                    <SelectTrigger
+                      id="language"
+                      className="h-12 rounded-2xl bg-muted/30"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="en">English</SelectItem>
+                      <SelectItem value="es">Español</SelectItem>
+                      <SelectItem value="fr">Français</SelectItem>
+                      <SelectItem value="de">Deutsch</SelectItem>
+                      <SelectItem value="zh">中文</SelectItem>
+                      <SelectItem value="ja">日本語</SelectItem>
+                      <SelectItem value="ar">العربية</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </SettingGroup>
+
+              <SettingGroup
+                title="Accessibility"
+                description="Adjust how content appears on your screen"
+                icon={Type}
+              >
+                <div className="space-y-4 py-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold">Font Size</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Adjust the overall app text size
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="rounded-xl px-3 py-1">
+                      {fontSize[0]}px
+                    </Badge>
+                  </div>
+                  <Slider
+                    value={fontSize}
+                    onValueChange={setFontSize}
+                    min={12}
+                    max={24}
+                    step={1}
+                    className="py-2"
+                  />
+                  <div className="flex justify-between text-[11px] text-muted-foreground">
+                    <span>Smaller</span>
+                    <span>Larger</span>
+                  </div>
+                  <Separator />
+                  <SettingRow
+                    title="High Contrast"
+                    description="Make interface elements easier to distinguish"
+                  >
                     <Switch
                       checked={highContrast}
                       onCheckedChange={setHighContrast}
                     />
-                  </div>
-
+                  </SettingRow>
                   <Button
                     onClick={handleSaveSettings}
-                    className="h-11 w-full rounded-xl text-sm"
+                    className="h-12 w-full rounded-2xl font-bold"
                   >
-                    Save Changes
+                    Save Preferences
                   </Button>
-                </CardContent>
-              </Card>
+                </div>
+              </SettingGroup>
             </TabsContent>
 
-            {/* Notifications */}
-            <TabsContent value="notifications" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <Bell className="h-5 w-5 text-primary" />
-                    Notifications
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Control your notification preferences
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border/50 p-3.5">
-                    <div className="min-w-0">
-                      <Label className="text-sm font-semibold">
-                        Master Notifications
-                      </Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Turn all notifications on/off
-                      </p>
-                    </div>
-
+            {/* NOTIFICATIONS */}
+            <TabsContent value="notifications" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Notifications"
+                description="Control how WizChat alerts you"
+                icon={Bell}
+              >
+                <div className="py-2">
+                  <SettingRow
+                    icon={Bell}
+                    title="Master Notifications"
+                    description="Turn notification preferences on or off"
+                  >
                     <Switch
                       checked={notifications}
                       onCheckedChange={setNotifications}
                     />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 px-1">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Volume2 className="h-4 w-4 shrink-0 text-primary" />
-                      <Label className="text-sm">Sound</Label>
-                    </div>
-
+                  </SettingRow>
+                  <Separator />
+                  <SettingRow
+                    icon={Volume2}
+                    title="Notification Sound"
+                    description="Play a sound when notifications arrive"
+                  >
                     <Switch
                       checked={soundEnabled}
                       onCheckedChange={setSoundEnabled}
                       disabled={!notifications}
                     />
-                  </div>
-
+                  </SettingRow>
                   <Separator />
-
-                  <div className="flex items-center justify-between gap-3 px-1">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Vibrate className="h-4 w-4 shrink-0 text-primary" />
-                      <Label className="text-sm">Vibration</Label>
-                    </div>
-
+                  <SettingRow
+                    icon={Vibrate}
+                    title="Vibration"
+                    description="Vibrate when notifications arrive"
+                  >
                     <Switch
                       checked={vibrationEnabled}
                       onCheckedChange={setVibrationEnabled}
                       disabled={!notifications}
                     />
-                  </div>
+                  </SettingRow>
+                </div>
+              </SettingGroup>
 
-                  <Separator />
+              <SettingGroup
+                title="Mute Conversations"
+                description="Choose a mute duration for conversations"
+                icon={MessageCircle}
+              >
+                <div className="grid grid-cols-3 gap-2 py-4">
+                  {['8 hours', '1 day', '1 week'].map((duration) => (
+                    <Button
+                      key={duration}
+                      variant="outline"
+                      className="h-11 rounded-2xl px-2 text-xs font-semibold"
+                      onClick={() =>
+                        toast({
+                          title: 'Mute Conversations',
+                          description:
+                            'Conversation muting is not connected to this setting yet.',
+                        })
+                      }
+                    >
+                      {duration}
+                    </Button>
+                  ))}
+                </div>
+              </SettingGroup>
 
-                  <div className="space-y-3">
-                    <Label className="text-sm font-semibold">
-                      Mute Conversations
-                    </Label>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <Button variant="outline" size="sm" className="h-9 rounded-xl text-xs">
-                        8 hours
-                      </Button>
-                      <Button variant="outline" size="sm" className="h-9 rounded-xl text-xs">
-                        1 day
-                      </Button>
-                      <Button variant="outline" size="sm" className="h-9 rounded-xl text-xs">
-                        1 week
-                      </Button>
-                    </div>
-                  </div>
-
-                  <Button
-                    onClick={handleSaveSettings}
-                    className="h-11 w-full rounded-xl text-sm"
-                  >
-                    Save Changes
-                  </Button>
-                </CardContent>
-              </Card>
+              <Button
+                onClick={handleSaveSettings}
+                className="h-12 w-full rounded-2xl font-bold"
+              >
+                Save Notification Settings
+              </Button>
             </TabsContent>
 
-            {/* Privacy */}
-            <TabsContent value="privacy" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <Lock className="h-5 w-5 text-primary" />
-                    Privacy
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Control who can see your information
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-semibold">
-                      Who can message me?
-                    </Label>
-
-                    <Select
-                      value={messagePermission}
-                      onValueChange={setMessagePermission}
-                    >
-                      <SelectTrigger className="h-11 rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="everyone">Everyone</SelectItem>
-                        <SelectItem value="contacts">Contacts Only</SelectItem>
-                        <SelectItem value="nobody">Nobody</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
+            {/* PRIVACY */}
+            <TabsContent value="privacy" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Privacy"
+                description="Choose how other people can interact with you"
+                icon={Lock}
+              >
+                <div className="space-y-2 py-4">
+                  <Label className="text-sm font-semibold">
+                    Who can message me?
+                  </Label>
+                  <Select
+                    value={messagePermission}
+                    onValueChange={setMessagePermission}
+                  >
+                    <SelectTrigger className="h-12 rounded-2xl bg-muted/30">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="everyone">Everyone</SelectItem>
+                      <SelectItem value="contacts">
+                        Contacts Only
+                      </SelectItem>
+                      <SelectItem value="nobody">Nobody</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <Separator />
-
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border/50 p-3.5">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Eye className="h-4 w-4 shrink-0 text-primary" />
-                      <div className="min-w-0">
-                        <Label className="text-sm font-semibold">
-                          Hide Online Status
-                        </Label>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Others won't see when you're active
-                        </p>
-                      </div>
-                    </div>
-
+                  <SettingRow
+                    icon={Eye}
+                    title="Hide Online Status"
+                    description="Other people won't see when you're active"
+                  >
                     <Switch
                       checked={hideOnlineStatus}
                       onCheckedChange={setHideOnlineStatus}
                     />
-                  </div>
+                  </SettingRow>
+                </div>
+              </SettingGroup>
 
+              <SettingGroup
+                title="Storage and History"
+                description="Manage local data on this device"
+                icon={Database}
+              >
+                <div className="py-2">
+                  <ActionRow
+                    icon={Trash2}
+                    title="Clear Search History"
+                    description="Search history management"
+                    onClick={() =>
+                      toast({
+                        title: 'Search History',
+                        description:
+                          'Search history clearing is not connected to this setting yet.',
+                      })
+                    }
+                  />
                   <Separator />
+                  <ActionRow
+                    icon={HardDrive}
+                    title="Clear Media Cache"
+                    description="Remove downloaded media from this device"
+                    onClick={handleClearMediaCache}
+                  />
+                </div>
+              </SettingGroup>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                      onClick={handleClearCache}
-                    >
-                      <Trash2 className="mr-3 h-4 w-4 text-muted-foreground" />
-                      <span className="text-left">
-                        <span className="block font-semibold">Clear Search History</span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Remove all search data
-                        </span>
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                      onClick={handleClearCache}
-                    >
-                      <Trash2 className="mr-3 h-4 w-4 text-muted-foreground" />
-                      <span className="text-left">
-                        <span className="block font-semibold">Clear Cache</span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Free up storage space
-                        </span>
-                      </span>
-                    </Button>
-                  </div>
-
-                  <Button
-                    onClick={handleSaveSettings}
-                    className="h-11 w-full rounded-xl text-sm"
-                  >
-                    Save Changes
-                  </Button>
-                </CardContent>
-              </Card>
+              <Button
+                onClick={handleSaveSettings}
+                className="h-12 w-full rounded-2xl font-bold"
+              >
+                Save Privacy Settings
+              </Button>
             </TabsContent>
 
-            {/* Account */}
-            <TabsContent value="account" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <UserCog className="h-5 w-5 text-primary" />
-                    Account
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Manage your account settings
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="space-y-3">
-                    <div>
-                      <Label htmlFor="password" className="text-sm font-semibold">
-                        Change Password
-                      </Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Update your account password.
-                      </p>
-                    </div>
-
+            {/* ACCOUNT */}
+            <TabsContent value="account" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Account Security"
+                description="Keep your account protected"
+                icon={ShieldCheck}
+              >
+                <div className="space-y-3 py-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="new-password" className="text-sm font-semibold">
+                      New Password
+                    </Label>
                     <Input
-                      id="password"
+                      id="new-password"
                       type="password"
-                      placeholder="New password"
-                      className="h-11 rounded-xl"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password"
+                      className="h-12 rounded-2xl bg-muted/30"
                     />
-
-                    <Input
-                      type="password"
-                      placeholder="Confirm new password"
-                      className="h-11 rounded-xl"
-                    />
-
-                    <Button className="h-11 w-full rounded-xl text-sm">
-                      Update Password
-                    </Button>
                   </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="confirm-password"
+                      className="text-sm font-semibold"
+                    >
+                      Confirm Password
+                    </Label>
+                    <Input
+                      id="confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      className="h-12 rounded-2xl bg-muted/30"
+                    />
+                  </div>
+                  <Button
+                    onClick={handlePasswordUpdate}
+                    disabled={updatingPassword}
+                    className="h-12 w-full rounded-2xl font-bold"
+                  >
+                    {updatingPassword ? 'Updating...' : 'Update Password'}
+                  </Button>
+                </div>
 
-                  <Separator />
+                <Separator />
 
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <Label className="text-sm font-semibold">
-                          Two-Factor Authentication
-                        </Label>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Add an extra layer of security
-                        </p>
-                      </div>
+                <div className="py-3">
+                  <SettingRow
+                    icon={Lock}
+                    title="Two-Factor Authentication"
+                    description="Add another layer of security"
+                  >
+                    <Badge
+                      variant={twoFactorEnabled ? 'default' : 'secondary'}
+                      className="rounded-xl"
+                    >
+                      {twoFactorEnabled ? 'Enabled' : 'Disabled'}
+                    </Badge>
+                  </SettingRow>
+                  <Button
+                    variant="outline"
+                    className="h-12 w-full rounded-2xl"
+                    onClick={() => {
+                      if (!user?.id) return;
 
-                      <Badge
-                        variant="outline"
-                        className="shrink-0 rounded-lg text-[10px]"
-                      >
-                        {twoFactorEnabled ? 'Enabled' : 'Not enabled'}
-                      </Badge>
-                    </div>
-
-                    <Button
-                      variant="outline"
-                      className="h-11 w-full rounded-xl text-sm"
-                      onClick={() => {
-                        if (!user?.id) return;
-
-                        if (twoFactorEnabled) {
-                          import('@/features/passcode/passcodeStore').then(({ passcode }) => {
+                      if (twoFactorEnabled) {
+                        import('@/features/passcode/passcodeStore').then(
+                          ({ passcode }) => {
                             passcode.disable(user.id);
                             setTwoFactorEnabled(false);
                             toast({ title: '2FA disabled' });
-                          });
-                        } else {
-                          setShowPasscodeSetup(true);
-                        }
-                      }}
-                    >
-                      {twoFactorEnabled ? 'Disable 2FA' : 'Enable 2FA'}
-                    </Button>
-                  </div>
+                          }
+                        );
+                      } else {
+                        setShowPasscodeSetup(true);
+                      }
+                    }}
+                  >
+                    {twoFactorEnabled
+                      ? 'Disable Two-Factor Authentication'
+                      : 'Set Up Two-Factor Authentication'}
+                  </Button>
+                </div>
+              </SettingGroup>
 
-                  <Separator />
+              <SettingGroup
+                title="Active Sessions"
+                description="Manage where your account is signed in"
+                icon={Smartphone}
+              >
+                <div className="py-2">
+                  <ActionRow
+                    icon={LogOut}
+                    title="Log Out of All Devices"
+                    description="Sign out from all active sessions"
+                    onClick={() => setShowLogoutDialog(true)}
+                  />
+                </div>
+              </SettingGroup>
 
-                  <div className="space-y-2">
-                    <Button
-                      variant="outline"
-                      className="h-12 w-full justify-start rounded-xl px-3 text-sm"
-                      onClick={() => setShowLogoutDialog(true)}
-                    >
-                      <LogOut className="mr-3 h-5 w-5 text-muted-foreground" />
-                      <span className="text-left">
-                        <span className="block font-semibold">
-                          Log Out of All Devices
-                        </span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Sign out from all active sessions
-                        </span>
-                      </span>
-                    </Button>
+              <SettingGroup
+                title="Danger Zone"
+                description="Actions that affect your account"
+                icon={AlertTriangle}
+              >
+                <div className="py-2">
+                  <ActionRow
+                    icon={Trash2}
+                    title="Delete My Account"
+                    description="Request permanent account deletion"
+                    destructive
+                    onClick={() => setShowDeleteDialog(true)}
+                  />
+                </div>
+              </SettingGroup>
+            </TabsContent>
 
-                    <Button
-                      variant="destructive"
-                      className="h-12 w-full justify-start rounded-xl px-3 text-sm"
-                      onClick={() => setShowDeleteDialog(true)}
-                    >
-                      <Trash2 className="mr-3 h-5 w-5" />
-                      <span className="text-left">
-                        <span className="block font-semibold">
-                          Delete My Account
-                        </span>
-                        <span className="block text-[11px] font-normal opacity-80">
-                          Permanently delete your account
-                        </span>
-                      </span>
-                    </Button>
+            {/* APPEARANCE */}
+            <TabsContent value="appearance" className="mt-0 space-y-4">
+              <SettingGroup
+                title="Themes"
+                description="Choose the look and feel of WizChat"
+                icon={Palette}
+              >
+                <div className="py-4">
+                  <ThemeSelector />
+                </div>
+              </SettingGroup>
 
-                    <p className="px-1 text-xs text-muted-foreground">
-                      You have 7 days to cancel account deletion
+              <SettingGroup
+                title="Typography"
+                description="Customize the font used in the app"
+                icon={Type}
+              >
+                <div className="py-4">
+                  <FontSelector />
+                </div>
+              </SettingGroup>
+            </TabsContent>
+
+            {/* ABOUT */}
+            <TabsContent value="about" className="mt-0 space-y-4">
+              <SettingGroup
+                title="WizChat"
+                description="Your social world, all in one place"
+                icon={Info}
+              >
+                <div className="grid grid-cols-2 gap-3 py-4">
+                  <div className="rounded-2xl bg-muted/50 p-4">
+                    <p className="text-xs text-muted-foreground">Version</p>
+                    <p className="mt-1 text-lg font-extrabold text-foreground">
+                      1.0.0
                     </p>
                   </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* Appearance */}
-            <TabsContent value="appearance" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <Moon className="h-5 w-5 text-primary" />
-                    Appearance
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Customize how the app looks
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="space-y-3">
-                    <div>
-                      <Label className="text-sm font-semibold">Theme</Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Choose a theme for your app experience
-                      </p>
-                    </div>
-
-                    <ThemeSelector />
+                  <div className="rounded-2xl bg-muted/50 p-4">
+                    <p className="text-xs text-muted-foreground">Build</p>
+                    <p className="mt-1 text-lg font-extrabold text-foreground">
+                      2025.01.20
+                    </p>
                   </div>
+                </div>
+              </SettingGroup>
 
+              <SettingGroup
+                title="Help WizChat Grow"
+                description="Share the app with people you know"
+                icon={Star}
+              >
+                <div className="py-2">
+                  <ActionRow
+                    icon={Share2}
+                    title="Share WizChat"
+                    description="Invite friends to join you"
+                    onClick={handleShareApp}
+                  />
                   <Separator />
+                  <ActionRow
+                    icon={Star}
+                    title="Rate WizChat"
+                    description="Help us improve the app"
+                    onClick={() =>
+                      toast({
+                        title: 'Thank you',
+                        description:
+                          'App store rating link has not been configured yet.',
+                      })
+                    }
+                  />
+                </div>
+              </SettingGroup>
 
-                  <FontSelector />
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* App Info */}
-            <TabsContent value="about" className="mt-0 space-y-3">
-              <Card className="overflow-hidden rounded-2xl border-border/60 bg-card shadow-sm">
-                <CardHeader className="space-y-1 border-b border-border/50 px-4 py-4 sm:px-5">
-                  <CardTitle className="flex items-center gap-2 text-base font-bold">
-                    <Info className="h-5 w-5 text-primary" />
-                    App Info
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    About WizchatPro
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-muted/40 p-3">
-                      <p className="text-xs text-muted-foreground">Version</p>
-                      <p className="mt-1 text-sm font-bold text-foreground">1.0.0</p>
-                    </div>
-
-                    <div className="rounded-xl bg-muted/40 p-3">
-                      <p className="text-xs text-muted-foreground">Build</p>
-                      <p className="mt-1 text-sm font-bold text-foreground">2025.01.20</p>
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                    >
-                      <Star className="mr-3 h-5 w-5 text-primary" />
-                      <span className="text-left">
-                        <span className="block font-semibold">Rate Us on App Store</span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Help us improve
-                        </span>
-                      </span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      className="h-12 justify-start rounded-xl px-3 text-sm"
-                    >
-                      <Share2 className="mr-3 h-5 w-5 text-primary" />
-                      <span className="text-left">
-                        <span className="block font-semibold">Share with Friends</span>
-                        <span className="block text-[11px] font-normal text-muted-foreground">
-                          Invite others to WizchatPro
-                        </span>
-                      </span>
-                    </Button>
-                  </div>
-
-                  <Separator />
-
-                  <div className="space-y-3">
-                    <div>
-                      <Label htmlFor="feedback" className="text-sm font-semibold">
-                        Share Feedback
-                      </Label>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Tell us what you think about WizChat.
-                      </p>
-                    </div>
-
-                    <Textarea
-                      id="feedback"
-                      placeholder="Tell us what you think..."
-                      value={feedbackText}
-                      onChange={(e) => setFeedbackText(e.target.value)}
-                      className="min-h-[100px] rounded-xl"
-                    />
-
-                    <Button
-                      onClick={handleSubmitFeedback}
-                      className="h-11 w-full rounded-xl text-sm"
-                    >
-                      Submit Feedback
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              <SettingGroup
+                title="Send Feedback"
+                description="Your feedback helps us improve WizChat"
+                icon={MessageCircle}
+              >
+                <div className="space-y-3 py-4">
+                  <Textarea
+                    value={feedbackText}
+                    onChange={(e) => setFeedbackText(e.target.value)}
+                    placeholder="Tell us what you think about WizChat..."
+                    className="min-h-[120px] resize-none rounded-2xl bg-muted/30"
+                  />
+                  <Button
+                    onClick={handleSubmitFeedback}
+                    className="h-12 w-full rounded-2xl font-bold"
+                  >
+                    Send Feedback
+                  </Button>
+                </div>
+              </SettingGroup>
             </TabsContent>
           </Tabs>
         </div>
       </main>
 
-      {/* Confirmation Dialogs */}
+      {/* Account deletion confirmation */}
       <ConfirmationDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDeleteAccount}
         title="Delete Account"
-        description="Are you sure you want to delete your account? This action cannot be undone. You have 7 days to cancel the deletion."
-        confirmText="Delete Account"
+        description="Are you sure you want to request account deletion? This action cannot be completed from this screen alone. Contact support for the account deletion process."
+        confirmText="Continue"
         variant="destructive"
       />
 
+      {/* Logout confirmation */}
       <ConfirmationDialog
         open={showLogoutDialog}
         onOpenChange={setShowLogoutDialog}
         onConfirm={handleLogoutAllDevices}
-        title="Logout All Devices"
-        description="This will log you out from all devices except this one. You'll need to log in again on other devices."
-        confirmText="Logout All"
+        title="Log Out of All Devices"
+        description="This will sign out all active sessions for your account. You may need to sign in again on your other devices."
+        confirmText="Log Out"
       />
 
+      {/* Support contact dialog */}
       <Dialog open={showContactDialog} onOpenChange={setShowContactDialog}>
-        <DialogContent className="w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-[26px] border-border/60 p-5">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">
+            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <MessageCircle className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-lg font-extrabold">
               Contact Support
             </DialogTitle>
-            <DialogDescription className="text-sm">
-              How would you like to reach us?
+            <DialogDescription className="text-sm leading-relaxed">
+              Choose how you would like to reach the WizChat support team.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-2 py-3">
+          <div className="flex flex-col gap-2 pt-3">
             <Button
               variant="outline"
-              className="h-11 w-full justify-start rounded-xl"
-              onClick={() => {
-                window.location.href = 'tel:0503370554';
-                setShowContactDialog(false);
-              }}
+              className="h-12 justify-start rounded-2xl"
+              onClick={openSupportPhone}
             >
-              <Phone className="mr-2 h-4 w-4" />
-              Call
+              <Phone className="mr-3 h-4 w-4 text-primary" />
+              Call Support
+              <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
             </Button>
-
             <Button
-              className="h-11 w-full justify-start rounded-xl"
-              onClick={() => {
-                window.location.href =
-                  'mailto:wisdomkpehorjnr@gmail.com?subject=Support Request';
-                setShowContactDialog(false);
-              }}
+              className="h-12 justify-start rounded-2xl"
+              onClick={openSupportEmail}
             >
-              <Mail className="mr-2 h-4 w-4" />
-              Email
+              <Mail className="mr-3 h-4 w-4" />
+              Email Support
+              <ChevronRight className="ml-auto h-4 w-4" />
             </Button>
           </div>
         </DialogContent>
