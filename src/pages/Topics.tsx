@@ -1,24 +1,34 @@
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
-import Layout from '@/components/Layout';
-import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
-import { MessageCircle, Users, Flame, WifiOff, Search, Sparkles, Loader2, X } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/hooks/use-toast';
-import { ListSkeleton } from '@/components/SkeletonLoaders';
+import React, { useEffect, useState, useRef } from "react";
+import Layout from "@/components/Layout";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  MessageCircle,
+  Users,
+  Flame,
+  WifiOff,
+  Sparkles,
+  ArrowRight,
+  RefreshCw,
+  Check,
+  Compass,
+} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import { ListSkeleton } from "@/components/SkeletonLoaders";
 
-const TOPICS_CACHE_KEY = 'wizchat_topics_cache';
+const TOPICS_CACHE_KEY = "wizchat_topics_cache";
 const REMOVED_ROOM_IDS = new Set([
-  '69af114b-3419-45ac-9bc3-0d40c2f7b080',
-  'cb2fe813-3372-4be0-b2d7-432d69d7bd5b',
+  "69af114b-3419-45ac-9bc3-0d40c2f7b080",
+  "cb2fe813-3372-4be0-b2d7-432d69d7bd5b",
 ]);
 const TOPICS_MIN_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
 const normalizeTopicRoomName = (name: string) => {
-  const normalized = (name || '').trim().toLowerCase();
-  if (normalized === 'reel review zone') return 'Trending News';
+  const n = (name || "").trim().toLowerCase();
+  if (n === "reel review zone") return "Trending News";
   return name;
 };
 
@@ -53,17 +63,17 @@ const topicsStore: TopicsStore = {
 
       if (parsed?.data && Array.isArray(parsed.data)) {
         topicsStore.rooms = parsed.data
-          .filter((room: TopicRoomType) => !REMOVED_ROOM_IDS.has(room.id))
-          .map((room: TopicRoomType) => ({
-            ...room,
-            name: normalizeTopicRoomName(room.name),
+          .filter((r: TopicRoomType) => !REMOVED_ROOM_IDS.has(r.id))
+          .map((r: TopicRoomType) => ({
+            ...r,
+            name: normalizeTopicRoomName(r.name),
           }));
 
         topicsStore.lastFetchTime = parsed.timestamp || 0;
       }
     }
-  } catch (error) {
-    console.debug('[Topics] Cache hydration failed:', error);
+  } catch (e) {
+    console.debug("[Topics] localStorage hydration failed:", e);
   }
 
   topicsStore.isInitialized = true;
@@ -81,8 +91,8 @@ const saveTopicsToCache = (rooms: TopicRoomType[]) => {
 
     topicsStore.rooms = rooms;
     topicsStore.lastFetchTime = Date.now();
-  } catch (error) {
-    console.debug('[Topics] Failed to cache topics:', error);
+  } catch (e) {
+    console.debug("[Topics] Failed to cache topics:", e);
   }
 };
 
@@ -99,77 +109,7 @@ const Topics = () => {
   const [dataLoaded, setDataLoaded] = useState(hasCachedData);
   const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [searchTerm, setSearchTerm] = useState('');
   const hasLoadedRef = useRef(false);
-
-  const loadRooms = useCallback(async (silent = false) => {
-    try {
-      if (!silent && !topicsStore.rooms.length) {
-        setLoading(true);
-      }
-
-      setError(null);
-
-      const { data, error: fetchError } = await supabase
-        .from('topic_rooms')
-        .select('*');
-
-      if (fetchError) throw fetchError;
-
-      const roomsWithCounts = await Promise.all(
-        (data || [])
-          .filter((room) => !REMOVED_ROOM_IDS.has(room.id))
-          .map(async (room) => {
-            const { count } = await supabase
-              .from('room_participants')
-              .select('*', { count: 'exact', head: true })
-              .eq('room_id', room.id);
-
-            let isJoined = false;
-
-            if (user?.id) {
-              const { data: participant } = await supabase
-                .from('room_participants')
-                .select('id')
-                .eq('room_id', room.id)
-                .eq('user_id', user.id)
-                .maybeSingle();
-
-              isJoined = !!participant;
-            }
-
-            return {
-              ...room,
-              participant_count: count || 0,
-              isJoined,
-              name: normalizeTopicRoomName(room.name),
-            };
-          })
-      );
-
-      setRooms(roomsWithCounts);
-      saveTopicsToCache(roomsWithCounts);
-      setDataLoaded(true);
-    } catch (err) {
-      console.error('Error loading rooms:', err);
-
-      if (!silent) {
-        const loadError = err instanceof Error
-          ? err
-          : new Error('Failed to load rooms');
-
-        setError(loadError);
-
-        toast({
-          title: 'Error',
-          description: 'Failed to load topic rooms',
-          variant: 'destructive',
-        });
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.id, toast]);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -179,41 +119,41 @@ const Topics = () => {
 
     const handleOffline = () => setIsOffline(true);
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
-  }, [loadRooms]);
+  }, []);
 
   useEffect(() => {
     if (!hasLoadedRef.current) {
       hasLoadedRef.current = true;
 
-      const timeSinceLastFetch = Date.now() - topicsStore.lastFetchTime;
+      const now = Date.now();
+      const timeSinceLastFetch = now - topicsStore.lastFetchTime;
       const isCacheStale =
         timeSinceLastFetch > TOPICS_MIN_REFRESH_INTERVAL_MS;
 
       if (hasCachedData && !isCacheStale) {
         setLoading(false);
-      } else if (navigator.onLine) {
-        loadRooms(hasCachedData);
-      } else {
-        setLoading(false);
+        return;
       }
+
+      loadRooms(hasCachedData);
     }
 
     if (user?.id) {
       const channel = supabase
-        .channel('room_participants_changes')
+        .channel("room_participants_changes")
         .on(
-          'postgres_changes',
+          "postgres_changes",
           {
-            event: '*',
-            schema: 'public',
-            table: 'room_participants',
+            event: "*",
+            schema: "public",
+            table: "room_participants",
           },
           () => {
             loadRooms(true);
@@ -225,19 +165,96 @@ const Topics = () => {
         supabase.removeChannel(channel);
       };
     }
-  }, [user?.id, hasCachedData, loadRooms]);
+  }, [user?.id, hasCachedData]);
+
+  const loadRooms = async (silent = false) => {
+    try {
+      if (!silent && !hasCachedData) {
+        setLoading(true);
+      }
+
+      setError(null);
+
+      const { data, error } = await supabase
+        .from("topic_rooms")
+        .select("*");
+
+      if (error) {
+        console.error("Error fetching rooms:", error);
+        throw error;
+      }
+
+      const roomsWithCounts = await Promise.all(
+        (data || []).map(async (room) => {
+          const { count } = await supabase
+            .from("room_participants")
+            .select("*", { count: "exact", head: true })
+            .eq("room_id", room.id);
+
+          let isJoined = false;
+
+          if (user?.id) {
+            const { data: participant } = await supabase
+              .from("room_participants")
+              .select("id")
+              .eq("room_id", room.id)
+              .eq("user_id", user.id)
+              .maybeSingle();
+
+            isJoined = !!participant;
+          }
+
+          return {
+            ...room,
+            participant_count: count || 0,
+            isJoined,
+          };
+        })
+      );
+
+      const normalizedRooms = roomsWithCounts.map(
+        (r: TopicRoomType) => ({
+          ...r,
+          name: normalizeTopicRoomName(r.name),
+        })
+      );
+
+      setRooms(normalizedRooms);
+      saveTopicsToCache(normalizedRooms);
+      setDataLoaded(true);
+    } catch (err) {
+      console.error("Error loading rooms:", err);
+
+      if (!silent) {
+        const nextError =
+          err instanceof Error
+            ? err
+            : new Error("Failed to load rooms");
+
+        setError(nextError);
+
+        toast({
+          title: "Error",
+          description: "Failed to load topic rooms",
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleJoinRoom = async (
     roomId: string,
-    event: React.MouseEvent
+    e: React.MouseEvent
   ) => {
-    event.stopPropagation();
+    e.stopPropagation();
 
     if (!user?.id) {
       toast({
-        title: 'Authentication Required',
-        description: 'Please log in to join topic rooms',
-        variant: 'destructive',
+        title: "Authentication Required",
+        description: "Please log in to join topic rooms",
+        variant: "destructive",
       });
       return;
     }
@@ -245,8 +262,8 @@ const Topics = () => {
     setJoiningRoomId(roomId);
 
     try {
-      const { error: joinError } = await supabase
-        .from('room_participants')
+      const { error } = await supabase
+        .from("room_participants")
         .upsert(
           {
             room_id: roomId,
@@ -254,15 +271,15 @@ const Topics = () => {
             joined_at: new Date().toISOString(),
           },
           {
-            onConflict: 'room_id,user_id',
+            onConflict: "room_id,user_id",
             ignoreDuplicates: true,
           }
         );
 
-      if (joinError) throw joinError;
+      if (error) throw error;
 
-      setRooms((previous) => {
-        const updated = previous.map((room) =>
+      setRooms((prev) => {
+        const updated = prev.map((room) =>
           room.id === roomId
             ? {
                 ...room,
@@ -279,20 +296,22 @@ const Topics = () => {
       });
 
       toast({
-        title: 'Success!',
+        title: "Success! 🎉",
         description: "You've successfully joined the topic room!",
       });
 
       setTimeout(() => {
         navigate(`/topic-room/${roomId}`);
       }, 500);
-    } catch (err: any) {
-      console.error('Error joining room:', err);
+    } catch (error: any) {
+      console.error("Error joining room:", error);
 
       toast({
-        title: 'Error',
-        description: err.message || 'Failed to join room. Please try again.',
-        variant: 'destructive',
+        title: "Error",
+        description:
+          error.message ||
+          "Failed to join room. Please try again.",
+        variant: "destructive",
       });
     } finally {
       setJoiningRoomId(null);
@@ -301,228 +320,259 @@ const Topics = () => {
 
   const handleOpenRoom = (
     roomId: string,
-    event: React.MouseEvent
+    e: React.MouseEvent
   ) => {
-    event.stopPropagation();
+    e.stopPropagation();
     navigate(`/topic-room/${roomId}`);
   };
 
-  const visibleRooms = rooms.filter((room) => {
-    if (REMOVED_ROOM_IDS.has(room.id)) return false;
-
-    const term = searchTerm.trim().toLowerCase();
-
-    if (!term) return true;
-
-    return (
-      room.name.toLowerCase().includes(term) ||
-      (room.description || '').toLowerCase().includes(term)
-    );
-  });
+  const visibleRooms = rooms.filter(
+    (room) => !REMOVED_ROOM_IDS.has(room.id)
+  );
 
   return (
     <Layout>
-      <main className="min-h-full bg-background pb-24">
-        <div className="mx-auto w-full max-w-3xl px-3 pt-3 sm:px-5 sm:pt-5">
+      <main className="relative isolate min-h-full w-full overflow-x-hidden pb-28">
+        {/* Ambient background */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl sm:h-96 sm:w-96"
+        />
 
-          {/* Compact native-style header */}
-          <header className="mb-4 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                <MessageCircle className="h-5 w-5 text-primary" />
-              </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[-5rem] top-[30rem] -z-10 h-64 w-64 rounded-full bg-primary/[0.06] blur-3xl"
+        />
 
-              <div className="min-w-0">
-                <h1 className="text-xl font-extrabold tracking-tight text-foreground">
-                  Topics
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  Find your community
-                </p>
-              </div>
-            </div>
+        <div className="mx-auto w-full max-w-none space-y-6 px-3 pb-8 pt-3 sm:space-y-8 sm:px-5 sm:pt-5 lg:px-8">
+          <div className="mx-auto w-full max-w-7xl space-y-6 sm:space-y-8">
+            {/* Native page header */}
+            <header className="relative overflow-hidden rounded-[1.8rem] border border-border/60 bg-card/85 p-5 shadow-sm backdrop-blur-2xl sm:rounded-[2.2rem] sm:p-7 lg:p-9">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-primary/10 blur-3xl"
+              />
 
-            {isOffline && (
-              <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-2 text-[11px] font-semibold text-muted-foreground">
-                <WifiOff className="h-3.5 w-3.5" />
-                Offline
-              </div>
-            )}
-          </header>
-
-          {/* Short introduction instead of a large website hero */}
-          <section className="mb-4 rounded-2xl border border-primary/15 bg-primary/[0.07] p-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <span className="text-xs font-bold text-primary">
-                Find your people
-              </span>
-            </div>
-
-            <p className="mt-2 text-sm leading-relaxed text-foreground/80">
-              Join conversations, meet people and explore communities
-              built around the things you love.
-            </p>
-          </section>
-
-          {/* Search */}
-          <div className="relative mb-5">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search topic rooms"
-              aria-label="Search topic rooms"
-              className="h-11 w-full rounded-full border border-border/50 bg-muted/60 pl-10 pr-10 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
-            />
-
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                aria-label="Clear search"
-                className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-background"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Section title */}
-          <div className="mb-3 flex items-center gap-2 px-1">
-            <Flame className="h-5 w-5 text-orange-500" />
-            <h2 className="text-base font-bold text-foreground">
-              Discover communities
-            </h2>
-
-            <span className="ml-auto text-xs font-medium text-muted-foreground">
-              {visibleRooms.length} rooms
-            </span>
-          </div>
-
-          {/* Loading state */}
-          {loading && !dataLoaded ? (
-            <div className="rounded-2xl border border-border/50 bg-card p-4">
-              <ListSkeleton itemType="topic" count={4} />
-            </div>
-          ) : visibleRooms.length === 0 ? (
-            <div className="flex min-h-[42vh] flex-col items-center justify-center rounded-2xl border border-border/50 bg-card px-6 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-                {isOffline ? (
-                  <WifiOff className="h-7 w-7 text-primary" />
-                ) : (
-                  <MessageCircle className="h-7 w-7 text-primary" />
-                )}
-              </div>
-
-              <h3 className="text-base font-bold text-foreground">
-                {searchTerm
-                  ? 'No matching rooms'
-                  : isOffline
-                    ? 'No saved topic rooms'
-                    : 'No topic rooms yet'}
-              </h3>
-
-              <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
-                {searchTerm
-                  ? 'Try another search term.'
-                  : isOffline
-                    ? 'Connect to the internet to discover communities.'
-                    : 'Check back soon for new communities.'}
-              </p>
-
-              {searchTerm && (
-                <Button
-                  variant="ghost"
-                  className="mt-3 rounded-full text-primary"
-                  onClick={() => setSearchTerm('')}
-                >
-                  Clear search
-                </Button>
-              )}
-
-              {!searchTerm && isOffline && (
-                <Button
-                  variant="outline"
-                  className="mt-4 rounded-full"
-                  onClick={() => navigate('/')}
-                >
-                  Back to Home
-                </Button>
-              )}
-            </div>
-          ) : (
-            <section className="overflow-hidden rounded-2xl border border-border/50 bg-card">
-              {visibleRooms.map((room, index) => (
-                <article
-                  key={room.id}
-                  className={`flex items-center gap-3 px-3 py-4 transition-colors active:bg-muted/50 sm:px-4 ${
-                    index !== visibleRooms.length - 1
-                      ? 'border-b border-border/40'
-                      : ''
-                  }`}
-                >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                    <MessageCircle className="h-5 w-5 text-primary" />
+              <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary sm:text-sm">
+                    <Sparkles className="h-4 w-4" />
+                    Find your people
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/topic-room/${room.id}`)}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <h3 className="truncate text-sm font-bold text-foreground">
-                      {normalizeTopicRoomName(room.name)}
-                    </h3>
+                  <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                    Topic Rooms
+                  </h1>
 
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                      {room.description || 'Join the discussion'}
-                    </p>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">
+                    Discover communities, share your interests, and join
+                    conversations that matter to you.
+                  </p>
+                </div>
 
-                    <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <Users className="h-3.5 w-3.5" />
-                      {room.participant_count || 0}{' '}
-                      {(room.participant_count || 0) === 1
-                        ? 'member'
-                        : 'members'}
-                    </span>
-                  </button>
-
-                  {room.isJoined ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-9 shrink-0 rounded-full px-4 text-xs font-bold"
-                      onClick={(event) => handleOpenRoom(room.id, event)}
+                <div className="flex shrink-0 items-center gap-3">
+                  {isOffline ? (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2 rounded-2xl bg-muted/80 px-4 py-3 text-xs font-bold text-muted-foreground sm:text-sm"
                     >
-                      Open
-                    </Button>
+                      <WifiOff className="h-4 w-4" />
+                      Offline mode
+                    </div>
                   ) : (
-                    <Button
-                      size="sm"
-                      className="h-9 shrink-0 rounded-full px-4 text-xs font-bold"
-                      onClick={(event) => handleJoinRoom(room.id, event)}
-                      disabled={joiningRoomId === room.id || isOffline}
+                    <div className="flex items-center gap-2 rounded-2xl bg-primary/10 px-4 py-3 text-xs font-bold text-primary sm:text-sm">
+                      <span className="h-2 w-2 rounded-full bg-primary" />
+                      Community hub
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative mt-6 grid grid-cols-2 gap-3 sm:max-w-md">
+                <div className="rounded-2xl bg-muted/55 p-3.5 sm:p-4">
+                  <div className="flex items-center gap-2 text-primary">
+                    <Compass className="h-4 w-4" />
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider sm:text-xs">
+                      Discover
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-foreground sm:text-base">
+                    Find communities
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-muted/55 p-3.5 sm:p-4">
+                  <div className="flex items-center gap-2 text-primary">
+                    <MessageCircle className="h-4 w-4" />
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider sm:text-xs">
+                      Connect
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-foreground sm:text-base">
+                    Join discussions
+                  </p>
+                </div>
+              </div>
+            </header>
+
+            {/* Section heading */}
+            <section aria-labelledby="hot-topics-title">
+              <div className="mb-4 flex items-center justify-between gap-3 px-1 sm:mb-5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-500 sm:h-12 sm:w-12">
+                    <Flame className="h-5 w-5 sm:h-6 sm:w-6" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <h2
+                      id="hot-topics-title"
+                      className="text-lg font-extrabold tracking-tight text-foreground sm:text-2xl"
                     >
-                      {joiningRoomId === room.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        'Join'
-                      )}
+                      Hot Topic Rooms
+                    </h2>
+                    <p className="text-xs font-medium text-muted-foreground sm:text-sm">
+                      Explore conversations happening now
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => loadRooms(false)}
+                  disabled={loading || refreshing}
+                  aria-label="Refresh topic rooms"
+                  className="h-10 w-10 shrink-0 rounded-2xl bg-muted/70 text-foreground hover:bg-muted"
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 ${
+                      loading ? "animate-spin" : ""
+                    }`}
+                  />
+                </Button>
+              </div>
+
+              {loading && !isOffline ? (
+                <div className="rounded-[1.8rem] border border-border/60 bg-card/75 p-4 shadow-sm backdrop-blur-xl sm:rounded-[2rem] sm:p-6">
+                  <ListSkeleton itemType="topic" count={4} />
+                </div>
+              ) : visibleRooms.length === 0 ? (
+                <div className="flex flex-col items-center rounded-[1.8rem] border border-border/60 bg-card/80 px-6 py-14 text-center shadow-sm backdrop-blur-2xl sm:rounded-[2rem] sm:py-16">
+                  <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[1.7rem] bg-primary/10 text-primary">
+                    {isOffline ? (
+                      <WifiOff className="h-8 w-8" />
+                    ) : (
+                      <MessageCircle className="h-8 w-8" />
+                    )}
+                  </div>
+
+                  <h3 className="text-lg font-extrabold text-foreground sm:text-xl">
+                    {isOffline
+                      ? "No saved rooms available"
+                      : "No topic rooms yet"}
+                  </h3>
+
+                  <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                    {isOffline
+                      ? "Connect to the internet to discover available communities."
+                      : "There are no rooms to explore right now. Check back soon."}
+                  </p>
+
+                  {!isOffline && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => loadRooms(false)}
+                      className="mt-5 h-11 rounded-full px-6 font-bold"
+                    >
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      Try again
                     </Button>
                   )}
-                </article>
-              ))}
-            </section>
-          )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+                  {visibleRooms.map((room, index) => (
+                    <article
+                      key={room.id}
+                      className="group relative flex min-h-[190px] flex-col overflow-hidden rounded-[1.7rem] border border-border/60 bg-card/85 p-4 shadow-sm backdrop-blur-xl transition-all duration-200 hover:border-primary/25 hover:shadow-lg hover:shadow-primary/[0.06] active:scale-[0.99] motion-reduce:transition-none sm:min-h-[205px] sm:rounded-[2rem] sm:p-5"
+                      style={{
+                        animationDelay: `${Math.min(index * 45, 300)}ms`,
+                      }}
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-primary/[0.055] blur-2xl transition-colors group-hover:bg-primary/10"
+                      />
 
-          {error && (
-            <p className="mt-3 px-2 text-center text-xs text-destructive">
-              Unable to refresh communities. Your saved rooms are still available.
-            </p>
-          )}
+                      <div className="relative flex flex-1 items-start gap-3.5">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.15rem] bg-primary/10 text-primary transition-colors group-hover:bg-primary/15 sm:h-14 sm:w-14 sm:rounded-2xl">
+                          <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6" />
+                        </div>
+
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <h3 className="line-clamp-2 text-base font-extrabold leading-snug text-foreground sm:text-lg">
+                            {normalizeTopicRoomName(room.name)}
+                          </h3>
+
+                          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                            {room.description || "Join the discussion"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-border/50 pt-3.5">
+                        <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-muted/80">
+                            <Users className="h-4 w-4" />
+                          </div>
+
+                          <span className="truncate">
+                            {room.participant_count || 0}{" "}
+                            {(room.participant_count || 0) === 1
+                              ? "member"
+                              : "members"}
+                          </span>
+                        </div>
+
+                        {room.isJoined ? (
+                          <Button
+                            type="button"
+                            onClick={(e) => handleOpenRoom(room.id, e)}
+                            className="h-10 shrink-0 rounded-full bg-primary/10 px-4 font-extrabold text-primary shadow-none hover:bg-primary/15 active:scale-95 sm:px-5"
+                          >
+                            <Check className="mr-1.5 h-4 w-4" />
+                            Open room
+                            <ArrowRight className="ml-1.5 h-4 w-4" />
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            onClick={(e) => handleJoinRoom(room.id, e)}
+                            disabled={joiningRoomId === room.id}
+                            className="h-10 shrink-0 rounded-full px-5 font-extrabold shadow-sm shadow-primary/15 active:scale-95"
+                          >
+                            {joiningRoomId === room.id ? (
+                              <>
+                                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                                Joining
+                              </>
+                            ) : (
+                              <>
+                                Join
+                                <ArrowRight className="ml-1.5 h-4 w-4" />
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       </main>
     </Layout>
