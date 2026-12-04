@@ -1,10 +1,20 @@
-
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { MessageCircle, Users, Flame, WifiOff, Search, Sparkles, Loader2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Flame,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Search,
+  Users,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { ListSkeleton } from '@/components/SkeletonLoaders';
@@ -86,6 +96,24 @@ const saveTopicsToCache = (rooms: TopicRoomType[]) => {
   }
 };
 
+type FilterKey = 'all' | 'joined' | 'popular';
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'joined', label: 'Joined' },
+  { key: 'popular', label: 'Popular' },
+];
+
+const formatCount = (value: number) => {
+  if (value >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  }
+  if (value >= 1_000) {
+    return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  }
+  return `${value}`;
+};
+
 const Topics = () => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -100,6 +128,8 @@ const Topics = () => {
   const [joiningRoomId, setJoiningRoomId] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [refreshing, setRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
 
   const loadRooms = useCallback(async (silent = false) => {
@@ -227,6 +257,14 @@ const Topics = () => {
     }
   }, [user?.id, hasCachedData, loadRooms]);
 
+  // Manual refresh only — the tab never reloads on its own.
+  const handleRefresh = useCallback(async () => {
+    if (refreshing || isOffline) return;
+    setRefreshing(true);
+    await loadRooms(false);
+    setRefreshing(false);
+  }, [refreshing, isOffline, loadRooms]);
+
   const handleJoinRoom = async (
     roomId: string,
     event: React.MouseEvent
@@ -307,146 +345,229 @@ const Topics = () => {
     navigate(`/topic-room/${roomId}`);
   };
 
-  const visibleRooms = rooms.filter((room) => {
-    if (REMOVED_ROOM_IDS.has(room.id)) return false;
-
+  const visibleRooms = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
 
-    if (!term) return true;
+    let list = rooms.filter((room) => {
+      if (REMOVED_ROOM_IDS.has(room.id)) return false;
+      if (!term) return true;
 
-    return (
-      room.name.toLowerCase().includes(term) ||
-      (room.description || '').toLowerCase().includes(term)
-    );
-  });
+      return (
+        room.name.toLowerCase().includes(term) ||
+        (room.description || '').toLowerCase().includes(term)
+      );
+    });
+
+    if (filter === 'joined') {
+      list = list.filter((room) => room.isJoined);
+    } else if (filter === 'popular') {
+      list = [...list].sort(
+        (a, b) => (b.participant_count || 0) - (a.participant_count || 0)
+      );
+    }
+
+    return list;
+  }, [rooms, searchTerm, filter]);
+
+  const sectionTitle = searchTerm
+    ? 'Search results'
+    : filter === 'joined'
+      ? 'Your communities'
+      : filter === 'popular'
+        ? 'Most popular'
+        : 'Discover communities';
 
   return (
     <Layout>
-      <main className="min-h-[100dvh] w-full bg-background pb-24">
-        <div className="mx-0 w-full max-w-none px-3 pt-3 sm:px-5 sm:pt-5 md:px-6 lg:px-8 lg:pt-6 xl:px-10 2xl:px-12">
+      <style>{`
+        @keyframes wizTopicsFade {
+          from { opacity: 0; transform: translateY(6px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .wiz-topics-fade {
+          animation: wizTopicsFade 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+        }
+        .wiz-topics-scroll {
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+        }
+        .wiz-topics-scroll::-webkit-scrollbar { display: none; }
+        @media (prefers-reduced-motion: reduce) {
+          .wiz-topics-fade { animation: none; }
+        }
+      `}</style>
 
-          {/* Compact native-style header */}
-          <header className="mb-4 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                <MessageCircle className="h-5 w-5 text-primary" />
-              </div>
-
+      <main
+        className="min-h-[100dvh] w-full bg-background text-foreground antialiased"
+        style={{
+          WebkitTapHighlightColor: 'transparent',
+          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
+        }}
+      >
+        {/* Sticky native app bar */}
+        <div
+          className="sticky top-0 z-30 border-b border-border/40 bg-background/85 backdrop-blur-xl"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+        >
+          <div className="px-4 sm:px-6 lg:px-8">
+            <header className="mb-3 flex select-none items-center justify-between gap-3">
               <div className="min-w-0">
-                <h1 className="text-xl font-extrabold tracking-tight text-foreground">
+                <h1 className="text-[26px] font-extrabold leading-none tracking-tight text-foreground">
                   Topics
                 </h1>
-                <p className="text-xs text-muted-foreground">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   Find your community
                 </p>
               </div>
-            </div>
 
-            {isOffline && (
-              <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-2 text-[11px] font-semibold text-muted-foreground">
-                <WifiOff className="h-3.5 w-3.5" />
-                Offline
+              <div className="flex shrink-0 items-center gap-2">
+                {isOffline && (
+                  <span className="flex h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-semibold text-muted-foreground">
+                    <WifiOff className="h-3.5 w-3.5" />
+                    Offline
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={isOffline || refreshing}
+                  aria-label="Refresh communities"
+                  className="flex h-10 w-10 touch-manipulation items-center justify-center rounded-full bg-muted text-muted-foreground transition duration-150 active:scale-90 disabled:opacity-40"
+                >
+                  <RefreshCw
+                    className={`h-[18px] w-[18px] ${refreshing ? 'animate-spin' : ''}`}
+                  />
+                </button>
               </div>
-            )}
-          </header>
+            </header>
 
-          {/* Short introduction */}
-          <section className="mb-4 rounded-2xl border border-primary/15 bg-primary/[0.07] p-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <span className="text-xs font-bold text-primary">
-                Find your people
-              </span>
+            {/* Pill search */}
+            <div className="relative mb-3 flex h-11 items-center rounded-full bg-muted/70 transition-[background-color,box-shadow] duration-150 focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
+              <Search className="pointer-events-none absolute left-4 h-4 w-4 text-muted-foreground" />
+
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search topic rooms"
+                aria-label="Search topic rooms"
+                className="h-full w-full rounded-full bg-transparent pl-11 pr-11 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
+              />
+
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 flex h-7 w-7 touch-manipulation items-center justify-center rounded-full bg-muted-foreground/15 text-muted-foreground transition duration-150 active:scale-90"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
-            <p className="mt-2 text-sm leading-relaxed text-foreground/80">
-              Join conversations, meet people and explore communities
-              built around the things you love.
-            </p>
-          </section>
+            {/* Filter pills */}
+            <div className="wiz-topics-scroll flex select-none gap-2 overflow-x-auto pb-3">
+              {FILTERS.map((chip) => {
+                const active = filter === chip.key;
 
-          {/* Search */}
-          <div className="relative mb-5">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search topic rooms"
-              aria-label="Search topic rooms"
-              className="h-11 w-full rounded-full border border-border/50 bg-muted/60 pl-10 pr-10 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
-            />
-
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                aria-label="Clear search"
-                className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-background"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+                return (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => setFilter(chip.key)}
+                    aria-pressed={active}
+                    className={`flex h-8 shrink-0 touch-manipulation items-center rounded-full px-4 text-xs font-bold transition duration-150 active:scale-95 ${
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        </div>
 
-          {/* Section title */}
-          <div className="mb-3 flex items-center gap-2 px-1">
-            <Flame className="h-5 w-5 text-orange-500" />
-            <h2 className="text-base font-bold text-foreground">
-              Discover communities
+        <div className="px-4 pt-4 sm:px-6 lg:px-8">
+          {/* Section header */}
+          <div className="mb-2.5 flex select-none items-center px-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {sectionTitle}
             </h2>
 
-            <span className="ml-auto text-xs font-medium text-muted-foreground">
-              {visibleRooms.length} rooms
+            <span className="ml-auto text-xs font-semibold text-muted-foreground">
+              {visibleRooms.length} {visibleRooms.length === 1 ? 'room' : 'rooms'}
             </span>
           </div>
 
-          {/* Loading state */}
+          {/* Loading */}
           {loading && !dataLoaded ? (
-            <div className="rounded-2xl border border-border/50 bg-card p-4">
+            <div className="overflow-hidden rounded-3xl border border-border/40 bg-card p-4">
               <ListSkeleton itemType="topic" count={4} />
             </div>
           ) : visibleRooms.length === 0 ? (
-            <div className="flex min-h-[42vh] flex-col items-center justify-center rounded-2xl border border-border/50 bg-card px-6 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-                {isOffline ? (
-                  <WifiOff className="h-7 w-7 text-primary" />
+            /* Empty state */
+            <div className="wiz-topics-fade flex min-h-[42vh] flex-col items-center justify-center rounded-3xl border border-border/40 bg-card px-6 text-center">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+                {searchTerm ? (
+                  <Search className="h-7 w-7 text-muted-foreground" />
+                ) : filter === 'joined' ? (
+                  <Users className="h-7 w-7 text-muted-foreground" />
+                ) : isOffline ? (
+                  <WifiOff className="h-7 w-7 text-muted-foreground" />
                 ) : (
-                  <MessageCircle className="h-7 w-7 text-primary" />
+                  <MessageCircle className="h-7 w-7 text-muted-foreground" />
                 )}
               </div>
 
               <h3 className="text-base font-bold text-foreground">
                 {searchTerm
                   ? 'No matching rooms'
-                  : isOffline
-                    ? 'No saved topic rooms'
-                    : 'No topic rooms yet'}
+                  : filter === 'joined'
+                    ? 'No communities joined yet'
+                    : isOffline
+                      ? 'No saved topic rooms'
+                      : 'No topic rooms yet'}
               </h3>
 
               <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
                 {searchTerm
                   ? 'Try another search term.'
-                  : isOffline
-                    ? 'Connect to the internet to discover communities.'
-                    : 'Check back soon for new communities.'}
+                  : filter === 'joined'
+                    ? 'Tap Join on any community to make it yours.'
+                    : isOffline
+                      ? 'Connect to the internet to discover communities.'
+                      : 'Check back soon for new communities.'}
               </p>
 
               {searchTerm && (
                 <Button
                   variant="ghost"
-                  className="mt-3 rounded-full text-primary"
+                  className="mt-3 rounded-full font-bold text-primary transition duration-150 active:scale-95"
                   onClick={() => setSearchTerm('')}
                 >
                   Clear search
                 </Button>
               )}
 
-              {!searchTerm && isOffline && (
+              {!searchTerm && filter === 'joined' && (
                 <Button
                   variant="outline"
-                  className="mt-4 rounded-full"
+                  className="mt-4 rounded-full font-bold transition duration-150 active:scale-95"
+                  onClick={() => setFilter('all')}
+                >
+                  Explore communities
+                </Button>
+              )}
+
+              {!searchTerm && filter !== 'joined' && isOffline && (
+                <Button
+                  variant="outline"
+                  className="mt-4 rounded-full font-bold transition duration-150 active:scale-95"
                   onClick={() => navigate('/')}
                 >
                   Back to Home
@@ -454,74 +575,96 @@ const Topics = () => {
               )}
             </div>
           ) : (
-            <section className="w-full overflow-hidden rounded-2xl border border-border/50 bg-card">
-              {visibleRooms.map((room, index) => (
-                <article
-                  key={room.id}
-                  className={`flex items-center gap-3 px-3 py-4 transition-colors active:bg-muted/50 sm:px-4 md:gap-4 md:px-5 md:py-5 lg:px-6 ${
-                    index !== visibleRooms.length - 1
-                      ? 'border-b border-border/40'
-                      : ''
-                  }`}
-                >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 md:h-14 md:w-14">
-                    <MessageCircle className="h-5 w-5 text-primary md:h-6 md:w-6" />
-                  </div>
+            /* Grouped native list */
+            <section
+              aria-label="Topic rooms"
+              className="wiz-topics-fade overflow-hidden rounded-3xl border border-border/40 bg-card"
+            >
+              {visibleRooms.map((room, index) => {
+                const count = room.participant_count || 0;
 
-                  <button
-                    type="button"
+                return (
+                  <article
+                    key={room.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open ${normalizeTopicRoomName(room.name)}`}
                     onClick={() => navigate(`/topic-room/${room.id}`)}
-                    className="min-w-0 flex-1 text-left"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigate(`/topic-room/${room.id}`);
+                      }
+                    }}
+                    className={`flex cursor-pointer touch-manipulation select-none items-center gap-3 px-4 py-3.5 transition-colors duration-150 active:bg-muted/60 ${
+                      index !== visibleRooms.length - 1
+                        ? 'border-b border-border/30'
+                        : ''
+                    }`}
                   >
-                    <h3 className="truncate text-sm font-bold text-foreground md:text-base">
-                      {normalizeTopicRoomName(room.name)}
-                    </h3>
+                    {/* Monochrome community mark */}
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                      <MessageCircle className="h-5 w-5 text-primary" />
+                    </div>
 
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground md:text-sm">
-                      {room.description || 'Join the discussion'}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-[15px] font-bold text-foreground">
+                        {normalizeTopicRoomName(room.name)}
+                      </h3>
 
-                    <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground md:text-xs">
-                      <Users className="h-3.5 w-3.5" />
-                      {room.participant_count || 0}{' '}
-                      {(room.participant_count || 0) === 1
-                        ? 'member'
-                        : 'members'}
-                    </span>
-                  </button>
+                      <p className="mt-0.5 line-clamp-1 text-[13px] leading-relaxed text-muted-foreground">
+                        {room.description || 'Join the discussion'}
+                      </p>
 
-                  {room.isJoined ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-9 shrink-0 rounded-full px-4 text-xs font-bold md:h-10 md:px-5 md:text-sm"
-                      onClick={(event) => handleOpenRoom(room.id, event)}
-                    >
-                      Open
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      className="h-9 shrink-0 rounded-full px-4 text-xs font-bold md:h-10 md:px-5 md:text-sm"
-                      onClick={(event) => handleJoinRoom(room.id, event)}
-                      disabled={joiningRoomId === room.id || isOffline}
-                    >
-                      {joiningRoomId === room.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        'Join'
-                      )}
-                    </Button>
-                  )}
-                </article>
-              ))}
+                      <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                        <Users className="h-3 w-3" />
+                        {formatCount(count)} {count === 1 ? 'member' : 'members'}
+                        {room.isJoined && (
+                          <>
+                            <span className="text-muted-foreground/50">·</span>
+                            <Check className="h-3 w-3 text-primary" />
+                            <span className="text-primary">Joined</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    {room.isJoined ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-9 shrink-0 rounded-full bg-muted px-4 text-xs font-bold text-foreground transition duration-150 hover:bg-muted active:scale-95"
+                        onClick={(event) => handleOpenRoom(room.id, event)}
+                      >
+                        Open
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        className="h-9 shrink-0 rounded-full px-4 text-xs font-bold transition duration-150 active:scale-95"
+                        onClick={(event) => handleJoinRoom(room.id, event)}
+                        disabled={joiningRoomId === room.id || isOffline}
+                      >
+                        {joiningRoomId === room.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          'Join'
+                        )}
+                      </Button>
+                    )}
+                  </article>
+                );
+              })}
             </section>
           )}
 
           {error && (
-            <p className="mt-3 px-2 text-center text-xs text-destructive">
-              Unable to refresh communities. Your saved rooms are still available.
-            </p>
+            <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <p className="text-xs font-semibold">
+                Unable to refresh communities. Your saved rooms are still available.
+              </p>
+            </div>
           )}
         </div>
       </main>
