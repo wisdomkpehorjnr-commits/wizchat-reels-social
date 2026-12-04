@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   AlertCircle,
   Check,
+  ChevronRight,
   Flame,
   Loader2,
   MessageCircle,
@@ -17,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { ListSkeleton } from '@/components/SkeletonLoaders';
 
 const TOPICS_CACHE_KEY = 'wizchat_topics_cache';
 const REMOVED_ROOM_IDS = new Set([
@@ -96,13 +96,89 @@ const saveTopicsToCache = (rooms: TopicRoomType[]) => {
   }
 };
 
-type FilterKey = 'all' | 'joined' | 'popular';
+/* ------------------------------------------------------------------ */
+/* Community identity system — every room owns a stable colour + mark  */
+/* ------------------------------------------------------------------ */
 
-const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'joined', label: 'Joined' },
-  { key: 'popular', label: 'Popular' },
+type Identity = {
+  surface: string;
+  glyph: string;
+  glow: string;
+  pulse: string;
+};
+
+const IDENTITIES: Identity[] = [
+  {
+    surface: 'bg-emerald-500/10 dark:bg-emerald-400/12',
+    glyph: 'text-emerald-600 dark:text-emerald-400',
+    glow: 'bg-emerald-500/15 dark:bg-emerald-400/15',
+    pulse: 'bg-emerald-500',
+  },
+  {
+    surface: 'bg-teal-500/10 dark:bg-teal-400/12',
+    glyph: 'text-teal-600 dark:text-teal-400',
+    glow: 'bg-teal-500/15 dark:bg-teal-400/15',
+    pulse: 'bg-teal-500',
+  },
+  {
+    surface: 'bg-cyan-500/10 dark:bg-cyan-400/12',
+    glyph: 'text-cyan-600 dark:text-cyan-400',
+    glow: 'bg-cyan-500/15 dark:bg-cyan-400/15',
+    pulse: 'bg-cyan-500',
+  },
+  {
+    surface: 'bg-sky-500/10 dark:bg-sky-400/12',
+    glyph: 'text-sky-600 dark:text-sky-400',
+    glow: 'bg-sky-500/15 dark:bg-sky-400/15',
+    pulse: 'bg-sky-500',
+  },
+  {
+    surface: 'bg-indigo-500/10 dark:bg-indigo-400/12',
+    glyph: 'text-indigo-600 dark:text-indigo-400',
+    glow: 'bg-indigo-500/15 dark:bg-indigo-400/15',
+    pulse: 'bg-indigo-500',
+  },
+  {
+    surface: 'bg-violet-500/10 dark:bg-violet-400/12',
+    glyph: 'text-violet-600 dark:text-violet-400',
+    glow: 'bg-violet-500/15 dark:bg-violet-400/15',
+    pulse: 'bg-violet-500',
+  },
+  {
+    surface: 'bg-amber-500/10 dark:bg-amber-400/12',
+    glyph: 'text-amber-600 dark:text-amber-400',
+    glow: 'bg-amber-500/15 dark:bg-amber-400/15',
+    pulse: 'bg-amber-500',
+  },
+  {
+    surface: 'bg-rose-500/10 dark:bg-rose-400/12',
+    glyph: 'text-rose-600 dark:text-rose-400',
+    glow: 'bg-rose-500/15 dark:bg-rose-400/15',
+    pulse: 'bg-rose-500',
+  },
 ];
+
+const hashString = (value: string) => {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+};
+
+const getIdentity = (room: TopicRoomType): Identity =>
+  IDENTITIES[hashString(room.id || room.name || 'room') % IDENTITIES.length];
+
+const getMonogram = (name: string) => {
+  const words = (name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (words.length === 0) return 'W';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+};
 
 const formatCount = (value: number) => {
   if (value >= 1_000_000) {
@@ -113,6 +189,44 @@ const formatCount = (value: number) => {
   }
   return `${value}`;
 };
+
+const formatUpdated = (timestamp: number) => {
+  if (!timestamp) return null;
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'Updated just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `Updated ${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Updated ${hours}h ago`;
+  return `Updated ${Math.floor(hours / 24)}d ago`;
+};
+
+type FilterKey = 'all' | 'joined' | 'popular';
+
+const SEGMENTS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'Discover' },
+  { key: 'joined', label: 'Joined' },
+  { key: 'popular', label: 'Popular' },
+];
+
+/* ------------------------------------------------------------------ */
+/* Skeleton that mirrors the real row geometry                         */
+/* ------------------------------------------------------------------ */
+
+const TopicRowSkeleton = ({ delay }: { delay: number }) => (
+  <div
+    className="wiz-rise flex items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
+    style={{ animationDelay: `${delay}ms` }}
+  >
+    <div className="h-[52px] w-[52px] shrink-0 animate-pulse rounded-2xl bg-muted" />
+    <div className="min-w-0 flex-1 space-y-2">
+      <div className="h-3.5 w-2/5 animate-pulse rounded-full bg-muted" />
+      <div className="h-3 w-4/5 animate-pulse rounded-full bg-muted/70" />
+      <div className="h-2.5 w-1/4 animate-pulse rounded-full bg-muted/60" />
+    </div>
+    <div className="h-9 w-[70px] shrink-0 animate-pulse rounded-full bg-muted" />
+  </div>
+);
 
 const Topics = () => {
   const { user } = useAuth();
@@ -130,6 +244,7 @@ const Topics = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [condensed, setCondensed] = useState(false);
   const hasLoadedRef = useRef(false);
 
   const loadRooms = useCallback(async (silent = false) => {
@@ -257,7 +372,33 @@ const Topics = () => {
     }
   }, [user?.id, hasCachedData, loadRooms]);
 
-  // Manual refresh only — the tab never reloads on its own.
+  // Condense the app bar on real vertical scroll (works with window or any
+  // nested scroll container). Horizontal carousels are ignored.
+  useEffect(() => {
+    const handleScroll = (event: Event) => {
+      const target = event.target;
+      let top = 0;
+
+      if (target instanceof HTMLElement) {
+        if (target.scrollHeight <= target.clientHeight + 4) return;
+        top = target.scrollTop;
+      } else {
+        top = window.scrollY || document.documentElement.scrollTop || 0;
+      }
+
+      setCondensed(top > 20);
+    };
+
+    document.addEventListener('scroll', handleScroll, {
+      passive: true,
+      capture: true,
+    });
+
+    return () => {
+      document.removeEventListener('scroll', handleScroll, true);
+    };
+  }, []);
+
   const handleRefresh = useCallback(async () => {
     if (refreshing || isOffline) return;
     setRefreshing(true);
@@ -345,10 +486,10 @@ const Topics = () => {
     navigate(`/topic-room/${roomId}`);
   };
 
-  const visibleRooms = useMemo(() => {
+  const searchedRooms = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
 
-    let list = rooms.filter((room) => {
+    return rooms.filter((room) => {
       if (REMOVED_ROOM_IDS.has(room.id)) return false;
       if (!term) return true;
 
@@ -357,43 +498,100 @@ const Topics = () => {
         (room.description || '').toLowerCase().includes(term)
       );
     });
+  }, [rooms, searchTerm]);
 
+  const visibleRooms = useMemo(() => {
     if (filter === 'joined') {
-      list = list.filter((room) => room.isJoined);
-    } else if (filter === 'popular') {
-      list = [...list].sort(
+      return searchedRooms.filter((room) => room.isJoined);
+    }
+
+    if (filter === 'popular') {
+      return [...searchedRooms].sort(
         (a, b) => (b.participant_count || 0) - (a.participant_count || 0)
       );
     }
 
-    return list;
-  }, [rooms, searchTerm, filter]);
+    return searchedRooms;
+  }, [searchedRooms, filter]);
 
-  const sectionTitle = searchTerm
+  const featuredRooms = useMemo(() => {
+    if (filter !== 'all' || searchTerm.trim()) return [];
+    if (rooms.length < 3) return [];
+
+    return [...rooms]
+      .filter((room) => !REMOVED_ROOM_IDS.has(room.id))
+      .sort(
+        (a, b) => (b.participant_count || 0) - (a.participant_count || 0)
+      )
+      .slice(0, 6);
+  }, [rooms, filter, searchTerm]);
+
+  const liveIds = useMemo(() => {
+    const top = [...rooms]
+      .filter((room) => (room.participant_count || 0) > 0)
+      .sort(
+        (a, b) => (b.participant_count || 0) - (a.participant_count || 0)
+      )
+      .slice(0, 3);
+
+    return new Set(top.map((room) => room.id));
+  }, [rooms]);
+
+  const joinedCount = useMemo(
+    () => rooms.filter((room) => room.isJoined).length,
+    [rooms]
+  );
+
+  const totalMembers = useMemo(
+    () => rooms.reduce((sum, room) => sum + (room.participant_count || 0), 0),
+    [rooms]
+  );
+
+  const updatedLabel = formatUpdated(topicsStore.lastFetchTime);
+  const activeIndex = SEGMENTS.findIndex((segment) => segment.key === filter);
+
+  const sectionTitle = searchTerm.trim()
     ? 'Search results'
     : filter === 'joined'
       ? 'Your communities'
       : filter === 'popular'
         ? 'Most popular'
-        : 'Discover communities';
+        : 'All communities';
 
   return (
     <Layout>
       <style>{`
-        @keyframes wizTopicsFade {
-          from { opacity: 0; transform: translateY(6px); }
+        @keyframes wizRise {
+          from { opacity: 0; transform: translateY(8px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        .wiz-topics-fade {
-          animation: wizTopicsFade 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+        @keyframes wizLivePulse {
+          0% { transform: scale(1); opacity: 0.55; }
+          70% { transform: scale(2.4); opacity: 0; }
+          100% { transform: scale(2.4); opacity: 0; }
         }
-        .wiz-topics-scroll {
+        .wiz-rise {
+          animation: wizRise 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+        }
+        .wiz-live-ping {
+          animation: wizLivePulse 1.9s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        .wiz-rail {
           scrollbar-width: none;
           -ms-overflow-style: none;
+          -webkit-overflow-scrolling: touch;
+          scroll-snap-type: x mandatory;
+          overscroll-behavior-x: contain;
         }
-        .wiz-topics-scroll::-webkit-scrollbar { display: none; }
+        .wiz-rail::-webkit-scrollbar { display: none; }
+        .wiz-press {
+          transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                      background-color 160ms ease, border-color 160ms ease;
+        }
+        .wiz-press:active { transform: scale(0.975); }
         @media (prefers-reduced-motion: reduce) {
-          .wiz-topics-fade { animation: none; }
+          .wiz-rise, .wiz-live-ping { animation: none; }
+          .wiz-press:active { transform: none; }
         }
       `}</style>
 
@@ -401,28 +599,45 @@ const Topics = () => {
         className="min-h-[100dvh] w-full bg-background text-foreground antialiased"
         style={{
           WebkitTapHighlightColor: 'transparent',
-          paddingBottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))',
+          paddingBottom: 'calc(6.5rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
-        {/* Sticky native app bar */}
+        {/* ---------------- Condensing native app bar ---------------- */}
         <div
-          className="sticky top-0 z-30 border-b border-border/40 bg-background/85 backdrop-blur-xl"
-          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+          className={`sticky top-0 z-30 bg-background/80 backdrop-blur-2xl transition-[box-shadow,border-color] duration-300 ${
+            condensed
+              ? 'border-b border-border/60 shadow-[0_4px_20px_-12px_rgba(0,0,0,0.35)]'
+              : 'border-b border-transparent'
+          }`}
+          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         >
-          <div className="px-4 sm:px-6 lg:px-8">
-            <header className="mb-3 flex select-none items-center justify-between gap-3">
+          <div className="mx-auto w-full max-w-3xl px-4">
+            <header className="flex select-none items-center justify-between gap-3 pb-2.5 pt-3">
               <div className="min-w-0">
-                <h1 className="text-[26px] font-extrabold leading-none tracking-tight text-foreground">
+                <h1
+                  className={`font-extrabold tracking-tight text-foreground transition-all duration-300 ${
+                    condensed ? 'text-[19px] leading-6' : 'text-[28px] leading-8'
+                  }`}
+                >
                   Topics
                 </h1>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  Find your community
-                </p>
+
+                <div
+                  className={`overflow-hidden transition-all duration-300 ${
+                    condensed ? 'max-h-0 opacity-0' : 'mt-1 max-h-6 opacity-100'
+                  }`}
+                >
+                  <p className="truncate text-xs font-medium text-muted-foreground">
+                    {rooms.length > 0
+                      ? `${formatCount(rooms.length)} communities · ${formatCount(totalMembers)} members`
+                      : 'Find your community'}
+                  </p>
+                </div>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
                 {isOffline && (
-                  <span className="flex h-9 items-center gap-1.5 rounded-full bg-muted px-3 text-[11px] font-semibold text-muted-foreground">
+                  <span className="flex h-8 items-center gap-1.5 rounded-full bg-amber-500/12 px-2.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
                     <WifiOff className="h-3.5 w-3.5" />
                     Offline
                   </span>
@@ -433,7 +648,7 @@ const Topics = () => {
                   onClick={handleRefresh}
                   disabled={isOffline || refreshing}
                   aria-label="Refresh communities"
-                  className="flex h-10 w-10 touch-manipulation items-center justify-center rounded-full bg-muted text-muted-foreground transition duration-150 active:scale-90 disabled:opacity-40"
+                  className="wiz-press flex h-10 w-10 touch-manipulation items-center justify-center rounded-full bg-muted/80 text-foreground/70 disabled:opacity-40"
                 >
                   <RefreshCw
                     className={`h-[18px] w-[18px] ${refreshing ? 'animate-spin' : ''}`}
@@ -442,17 +657,17 @@ const Topics = () => {
               </div>
             </header>
 
-            {/* Pill search */}
-            <div className="relative mb-3 flex h-11 items-center rounded-full bg-muted/70 transition-[background-color,box-shadow] duration-150 focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/20">
-              <Search className="pointer-events-none absolute left-4 h-4 w-4 text-muted-foreground" />
+            {/* Search */}
+            <div className="relative flex h-11 items-center rounded-2xl bg-muted/70 transition-[background-color,box-shadow] duration-200 focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/25">
+              <Search className="pointer-events-none absolute left-3.5 h-[17px] w-[17px] text-muted-foreground" />
 
               <input
                 type="search"
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search topic rooms"
+                placeholder="Search communities"
                 aria-label="Search topic rooms"
-                className="h-full w-full rounded-full bg-transparent pl-11 pr-11 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
+                className="h-full w-full rounded-2xl bg-transparent pl-11 pr-11 text-[15px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
               />
 
               {searchTerm && (
@@ -460,31 +675,57 @@ const Topics = () => {
                   type="button"
                   onClick={() => setSearchTerm('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 flex h-7 w-7 touch-manipulation items-center justify-center rounded-full bg-muted-foreground/15 text-muted-foreground transition duration-150 active:scale-90"
+                  className="wiz-press absolute right-2.5 flex h-7 w-7 touch-manipulation items-center justify-center rounded-full bg-muted-foreground/20 text-muted-foreground"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Filter pills */}
-            <div className="wiz-topics-scroll flex select-none gap-2 overflow-x-auto pb-3">
-              {FILTERS.map((chip) => {
-                const active = filter === chip.key;
+            {/* Segmented control with sliding indicator */}
+            <div
+              role="tablist"
+              aria-label="Filter communities"
+              className="relative my-2.5 flex h-10 select-none items-center rounded-full bg-muted/70 p-1"
+            >
+              <span
+                aria-hidden
+                className="absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30 transition-transform duration-300"
+                style={{
+                  width: 'calc((100% - 8px) / 3)',
+                  transform: `translateX(${Math.max(0, activeIndex) * 100}%)`,
+                  transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
+
+              {SEGMENTS.map((segment) => {
+                const active = filter === segment.key;
 
                 return (
                   <button
-                    key={chip.key}
+                    key={segment.key}
                     type="button"
-                    onClick={() => setFilter(chip.key)}
-                    aria-pressed={active}
-                    className={`flex h-8 shrink-0 touch-manipulation items-center rounded-full px-4 text-xs font-bold transition duration-150 active:scale-95 ${
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilter(segment.key)}
+                    className={`relative z-10 flex h-full flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors duration-200 ${
                       active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground'
+                        ? 'text-primary-foreground'
+                        : 'text-muted-foreground'
                     }`}
                   >
-                    {chip.label}
+                    {segment.label}
+                    {segment.key === 'joined' && joinedCount > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tabular-nums ${
+                          active
+                            ? 'bg-white/25 text-primary-foreground'
+                            : 'bg-muted-foreground/15 text-muted-foreground'
+                        }`}
+                      >
+                        {joinedCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -492,96 +733,222 @@ const Topics = () => {
           </div>
         </div>
 
-        <div className="px-4 pt-4 sm:px-6 lg:px-8">
-          {/* Section header */}
-          <div className="mb-2.5 flex select-none items-center px-1">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="mx-auto w-full max-w-3xl px-4 pt-3">
+          {/* Offline notice */}
+          {isOffline && (
+            <div className="wiz-rise mb-4 flex items-start gap-2.5 rounded-2xl bg-amber-500/10 p-3.5">
+              <WifiOff className="mt-px h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <p className="text-[13px] font-medium leading-snug text-amber-700 dark:text-amber-300">
+                You're offline. Saved communities stay available and everything
+                syncs when you reconnect.
+              </p>
+            </div>
+          )}
+
+          {/* ---------------- Featured rail ---------------- */}
+          {featuredRooms.length > 0 && (
+            <section className="mb-6">
+              <div className="mb-2.5 flex select-none items-center gap-2 px-0.5">
+                <Flame className="h-4 w-4 text-primary" />
+                <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
+                  Featured
+                </h2>
+
+                <button
+                  type="button"
+                  onClick={() => setFilter('popular')}
+                  className="wiz-press ml-auto flex touch-manipulation items-center gap-0.5 rounded-full py-1 pl-2 text-[13px] font-bold text-primary"
+                >
+                  See all
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="wiz-rail -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+                {featuredRooms.map((room, index) => {
+                  const identity = getIdentity(room);
+                  const count = room.participant_count || 0;
+                  const busy = joiningRoomId === room.id;
+
+                  return (
+                    <article
+                      key={room.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open ${normalizeTopicRoomName(room.name)}`}
+                      onClick={() => navigate(`/topic-room/${room.id}`)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          navigate(`/topic-room/${room.id}`);
+                        }
+                      }}
+                      style={{
+                        animationDelay: `${Math.min(index, 6) * 55}ms`,
+                        scrollSnapAlign: 'start',
+                      }}
+                      className="wiz-rise wiz-press relative flex w-[248px] shrink-0 cursor-pointer touch-manipulation select-none flex-col overflow-hidden rounded-3xl border border-border/60 bg-card p-4"
+                    >
+                      <span
+                        aria-hidden
+                        className={`pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl ${identity.glow}`}
+                      />
+
+                      <div className="relative flex items-start justify-between">
+                        <div
+                          className={`flex h-12 w-12 items-center justify-center rounded-2xl ${identity.surface}`}
+                        >
+                          <span
+                            className={`text-[15px] font-extrabold tracking-tight ${identity.glyph}`}
+                          >
+                            {getMonogram(room.name)}
+                          </span>
+                        </div>
+
+                        {liveIds.has(room.id) && (
+                          <span className="relative mt-1 flex h-2 w-2">
+                            <span
+                              className={`wiz-live-ping absolute inline-flex h-full w-full rounded-full ${identity.pulse}`}
+                            />
+                            <span
+                              className={`relative inline-flex h-2 w-2 rounded-full ${identity.pulse}`}
+                            />
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="relative mt-3 truncate text-[15px] font-bold text-foreground">
+                        {normalizeTopicRoomName(room.name)}
+                      </h3>
+
+                      <p className="relative mt-1 line-clamp-2 h-9 text-[12.5px] leading-[18px] text-muted-foreground">
+                        {room.description || 'Join the discussion'}
+                      </p>
+
+                      <div className="relative mt-2.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
+                        <Users className="h-3.5 w-3.5" />
+                        {formatCount(count)} {count === 1 ? 'member' : 'members'}
+                      </div>
+
+                      {room.isJoined ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="relative mt-3 h-9 w-full rounded-full bg-muted text-[13px] font-bold text-foreground hover:bg-muted/80"
+                          onClick={(event) => handleOpenRoom(room.id, event)}
+                        >
+                          Open
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          className="relative mt-3 h-9 w-full rounded-full text-[13px] font-bold shadow-sm shadow-primary/25"
+                          onClick={(event) => handleJoinRoom(room.id, event)}
+                          disabled={busy || isOffline}
+                        >
+                          {busy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            'Join'
+                          )}
+                        </Button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* ---------------- Section header ---------------- */}
+          <div className="mb-2.5 flex select-none items-center gap-2 px-0.5">
+            <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
               {sectionTitle}
             </h2>
 
-            <span className="ml-auto text-xs font-semibold text-muted-foreground">
-              {visibleRooms.length} {visibleRooms.length === 1 ? 'room' : 'rooms'}
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-muted-foreground">
+              {visibleRooms.length}
             </span>
+
+            {updatedLabel && !loading && (
+              <span className="ml-auto truncate text-[11px] font-medium text-muted-foreground/80">
+                {updatedLabel}
+              </span>
+            )}
           </div>
 
-          {/* Loading */}
+          {/* ---------------- States ---------------- */}
           {loading && !dataLoaded ? (
-            <div className="overflow-hidden rounded-3xl border border-border/40 bg-card p-4">
-              <ListSkeleton itemType="topic" count={4} />
+            <div className="space-y-2">
+              {[0, 1, 2, 3, 4].map((index) => (
+                <TopicRowSkeleton key={index} delay={index * 60} />
+              ))}
             </div>
           ) : visibleRooms.length === 0 ? (
-            /* Empty state */
-            <div className="wiz-topics-fade flex min-h-[42vh] flex-col items-center justify-center rounded-3xl border border-border/40 bg-card px-6 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <div className="wiz-rise flex min-h-[44vh] flex-col items-center justify-center rounded-3xl border border-border/60 bg-card px-6 py-10 text-center">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10">
                 {searchTerm ? (
-                  <Search className="h-7 w-7 text-muted-foreground" />
+                  <Search className="h-7 w-7 text-primary" />
                 ) : filter === 'joined' ? (
-                  <Users className="h-7 w-7 text-muted-foreground" />
+                  <Users className="h-7 w-7 text-primary" />
                 ) : isOffline ? (
-                  <WifiOff className="h-7 w-7 text-muted-foreground" />
+                  <WifiOff className="h-7 w-7 text-primary" />
                 ) : (
-                  <MessageCircle className="h-7 w-7 text-muted-foreground" />
+                  <MessageCircle className="h-7 w-7 text-primary" />
                 )}
               </div>
 
-              <h3 className="text-base font-bold text-foreground">
+              <h3 className="text-[17px] font-extrabold tracking-tight text-foreground">
                 {searchTerm
-                  ? 'No matching rooms'
+                  ? 'No matches found'
                   : filter === 'joined'
-                    ? 'No communities joined yet'
+                    ? 'Nothing joined yet'
                     : isOffline
-                      ? 'No saved topic rooms'
-                      : 'No topic rooms yet'}
+                      ? 'No saved communities'
+                      : 'No communities yet'}
               </h3>
 
-              <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 max-w-[16rem] text-[13.5px] leading-relaxed text-muted-foreground">
                 {searchTerm
-                  ? 'Try another search term.'
+                  ? 'Try a different name or keyword.'
                   : filter === 'joined'
-                    ? 'Tap Join on any community to make it yours.'
+                    ? 'Join a community and it will live here for quick access.'
                     : isOffline
-                      ? 'Connect to the internet to discover communities.'
-                      : 'Check back soon for new communities.'}
+                      ? 'Reconnect to discover what people are talking about.'
+                      : 'New communities will appear here soon.'}
               </p>
 
-              {searchTerm && (
+              {searchTerm ? (
                 <Button
-                  variant="ghost"
-                  className="mt-3 rounded-full font-bold text-primary transition duration-150 active:scale-95"
+                  className="mt-5 h-10 rounded-full px-6 text-[13px] font-bold"
                   onClick={() => setSearchTerm('')}
                 >
                   Clear search
                 </Button>
-              )}
-
-              {!searchTerm && filter === 'joined' && (
+              ) : filter === 'joined' ? (
                 <Button
-                  variant="outline"
-                  className="mt-4 rounded-full font-bold transition duration-150 active:scale-95"
+                  className="mt-5 h-10 rounded-full px-6 text-[13px] font-bold"
                   onClick={() => setFilter('all')}
                 >
-                  Explore communities
+                  Discover communities
                 </Button>
-              )}
-
-              {!searchTerm && filter !== 'joined' && isOffline && (
+              ) : isOffline ? (
                 <Button
-                  variant="outline"
-                  className="mt-4 rounded-full font-bold transition duration-150 active:scale-95"
+                  variant="secondary"
+                  className="mt-5 h-10 rounded-full bg-muted px-6 text-[13px] font-bold text-foreground hover:bg-muted/80"
                   onClick={() => navigate('/')}
                 >
                   Back to Home
                 </Button>
-              )}
+              ) : null}
             </div>
           ) : (
-            /* Grouped native list */
-            <section
-              aria-label="Topic rooms"
-              className="wiz-topics-fade overflow-hidden rounded-3xl border border-border/40 bg-card"
-            >
+            /* ---------------- Community feed ---------------- */
+            <section aria-label="Topic rooms" className="space-y-2">
               {visibleRooms.map((room, index) => {
+                const identity = getIdentity(room);
                 const count = room.participant_count || 0;
+                const busy = joiningRoomId === room.id;
 
                 return (
                   <article
@@ -596,44 +963,63 @@ const Topics = () => {
                         navigate(`/topic-room/${room.id}`);
                       }
                     }}
-                    className={`flex cursor-pointer touch-manipulation select-none items-center gap-3 px-4 py-3.5 transition-colors duration-150 active:bg-muted/60 ${
-                      index !== visibleRooms.length - 1
-                        ? 'border-b border-border/30'
-                        : ''
-                    }`}
+                    style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
+                    className="wiz-rise wiz-press flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl border border-border/60 bg-card p-3 active:bg-muted/40"
                   >
-                    {/* Monochrome community mark */}
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                      <MessageCircle className="h-5 w-5 text-primary" />
+                    <div
+                      className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl ${identity.surface}`}
+                    >
+                      <span
+                        className={`text-[16px] font-extrabold tracking-tight ${identity.glyph}`}
+                      >
+                        {getMonogram(room.name)}
+                      </span>
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-[15px] font-bold text-foreground">
-                        {normalizeTopicRoomName(room.name)}
-                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="truncate text-[15px] font-bold leading-tight text-foreground">
+                          {normalizeTopicRoomName(room.name)}
+                        </h3>
 
-                      <p className="mt-0.5 line-clamp-1 text-[13px] leading-relaxed text-muted-foreground">
+                        {room.isJoined && (
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary">
+                            <Check className="h-2.5 w-2.5 text-primary-foreground" strokeWidth={3.5} />
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="mt-0.5 line-clamp-1 text-[13px] leading-snug text-muted-foreground">
                         {room.description || 'Join the discussion'}
                       </p>
 
-                      <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
                         <Users className="h-3 w-3" />
-                        {formatCount(count)} {count === 1 ? 'member' : 'members'}
-                        {room.isJoined && (
+                        <span className="tabular-nums">{formatCount(count)}</span>
+                        <span>{count === 1 ? 'member' : 'members'}</span>
+
+                        {liveIds.has(room.id) && (
                           <>
-                            <span className="text-muted-foreground/50">·</span>
-                            <Check className="h-3 w-3 text-primary" />
-                            <span className="text-primary">Joined</span>
+                            <span className="text-muted-foreground/40">·</span>
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span
+                                className={`wiz-live-ping absolute inline-flex h-full w-full rounded-full ${identity.pulse}`}
+                              />
+                              <span
+                                className={`relative inline-flex h-1.5 w-1.5 rounded-full ${identity.pulse}`}
+                              />
+                            </span>
+                            <span className={identity.glyph}>Active</span>
                           </>
                         )}
-                      </span>
+                      </div>
                     </div>
 
                     {room.isJoined ? (
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="h-9 shrink-0 rounded-full bg-muted px-4 text-xs font-bold text-foreground transition duration-150 hover:bg-muted active:scale-95"
+                        className="h-9 shrink-0 rounded-full bg-muted px-4 text-[13px] font-bold text-foreground hover:bg-muted/80"
                         onClick={(event) => handleOpenRoom(room.id, event)}
                       >
                         Open
@@ -641,11 +1027,11 @@ const Topics = () => {
                     ) : (
                       <Button
                         size="sm"
-                        className="h-9 shrink-0 rounded-full px-4 text-xs font-bold transition duration-150 active:scale-95"
+                        className="h-9 shrink-0 rounded-full px-4 text-[13px] font-bold shadow-sm shadow-primary/25"
                         onClick={(event) => handleJoinRoom(room.id, event)}
-                        disabled={joiningRoomId === room.id || isOffline}
+                        disabled={busy || isOffline}
                       >
-                        {joiningRoomId === room.id ? (
+                        {busy ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           'Join'
@@ -659,10 +1045,10 @@ const Topics = () => {
           )}
 
           {error && (
-            <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <p className="text-xs font-semibold">
-                Unable to refresh communities. Your saved rooms are still available.
+            <div className="wiz-rise mt-4 flex items-start gap-2.5 rounded-2xl bg-destructive/10 p-3.5">
+              <AlertCircle className="mt-px h-4 w-4 shrink-0 text-destructive" />
+              <p className="text-[13px] font-medium leading-snug text-destructive">
+                Couldn't refresh communities. Your saved rooms are still available.
               </p>
             </div>
           )}
