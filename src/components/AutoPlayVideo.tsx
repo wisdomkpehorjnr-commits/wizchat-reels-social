@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 
 interface AutoPlayVideoProps {
   videoUrl: string;
@@ -14,9 +21,30 @@ const PREVIEW_STORE_NAME = 'previews';
 
 const MIN_RATIO = 9 / 16;
 
+// The post card must stay a bit shorter than the full screen on phones and
+// tablets. The cap only applies when the natural card height would exceed it;
+// the cover-fill below then trims the overflow from the top/bottom of the
+// video at native resolution (no stretch, no blur, card never grows taller).
+// "svh" is the small viewport height, so the card does not resize/jump when
+// the mobile URL bar shows or hides. Tune 80 -> 75 for even shorter cards.
+const CARD_MAX_HEIGHT =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('height', '1svh')
+    ? '80svh'
+    : '80vh';
+
 const PLAY_AT = 0.5;
 const STOP_BELOW = 0.2;
 const SWITCH_MARGIN = 0.15;
+
+// Centre-strict autoplay: a video may only play while its own middle sits
+// inside a narrow band around the vertical centre of the screen.
+// CENTER_PLAY_AT -> how close to the centre it must be before it starts.
+// CENTER_STOP_AT -> how far it may drift before it stops (small hysteresis so
+//                   playback does not flicker exactly on the boundary).
+const CENTER_PLAY_AT = 0.1;
+const CENTER_STOP_AT = 0.15;
 
 type Candidate = {
   element: HTMLElement;
@@ -30,6 +58,58 @@ const candidates = new Map<object, Candidate>();
 let currentWinner: object | null = null;
 let playbackFrame = 0;
 let playbackTrackerCount = 0;
+
+// Autoplay stays locked until the user actually scrolls. This guarantees the
+// first post in the home feed never plays on its own until the user scrolls it
+// to the centre of the screen.
+let userScrolled = false;
+
+const SCROLL_UNLOCK_KEYS = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'PageDown',
+  'PageUp',
+  'Home',
+  'End',
+  ' ',
+  'Spacebar',
+]);
+
+function markUserScrolled() {
+  if (userScrolled) return;
+  userScrolled = true;
+  detachScrollUnlockListeners();
+  refreshPlaybackCandidates();
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+
+  return (
+    target.isContentEditable ||
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT'
+  );
+}
+
+function handleScrollUnlockKey(event: KeyboardEvent) {
+  // Typing (e.g. Space inside a comment box) is not a scroll gesture.
+  if (isEditableTarget(event.target)) return;
+  if (SCROLL_UNLOCK_KEYS.has(event.key)) markUserScrolled();
+}
+
+function attachScrollUnlockListeners() {
+  window.addEventListener('wheel', markUserScrolled, { passive: true, capture: true });
+  window.addEventListener('touchmove', markUserScrolled, { passive: true, capture: true });
+  window.addEventListener('keydown', handleScrollUnlockKey, { capture: true });
+}
+
+function detachScrollUnlockListeners() {
+  window.removeEventListener('wheel', markUserScrolled, true);
+  window.removeEventListener('touchmove', markUserScrolled, true);
+  window.removeEventListener('keydown', handleScrollUnlockKey, true);
+}
 
 // Track every feed video during real scrolling, not only when IntersectionObserver
 // happens to cross one of its thresholds.
@@ -65,6 +145,8 @@ function attachPlaybackTracker() {
     window.addEventListener('orientationchange', refreshPlaybackCandidates, { passive: true });
     window.visualViewport?.addEventListener('scroll', refreshPlaybackCandidates, { passive: true });
     window.visualViewport?.addEventListener('resize', refreshPlaybackCandidates, { passive: true });
+
+    if (!userScrolled) attachScrollUnlockListeners();
   }
 
   refreshPlaybackCandidates();
@@ -77,6 +159,10 @@ function attachPlaybackTracker() {
       window.removeEventListener('orientationchange', refreshPlaybackCandidates);
       window.visualViewport?.removeEventListener('scroll', refreshPlaybackCandidates);
       window.visualViewport?.removeEventListener('resize', refreshPlaybackCandidates);
+
+      detachScrollUnlockListeners();
+      // A freshly mounted feed must be scrolled again before anything plays.
+      userScrolled = false;
 
       if (playbackFrame) {
         window.cancelAnimationFrame(playbackFrame);
@@ -92,6 +178,33 @@ const dimensionProbes = new Map<string, Promise<Dimensions | null>>();
 // Cache for generated preview frames (persisted across component instances)
 const previewCache = new Map<string, string>();
 
+// Deduplicated, concurrency-limited preview generation so a long feed never
+// storms the network or the main thread.
+const previewJobs = new Map<string, Promise<string | null>>();
+const pendingPreviewJobs: Array<() => void> = [];
+let runningPreviewJobs = 0;
+const MAX_PREVIEW_JOBS = 2;
+
+function enqueuePreviewJob(job: () => Promise<string | null>): Promise<string | null> {
+  return new Promise((resolve) => {
+    const run = () => {
+      runningPreviewJobs += 1;
+
+      job()
+        .catch(() => null)
+        .then((result) => {
+          resolve(result);
+          runningPreviewJobs -= 1;
+          const next = pendingPreviewJobs.shift();
+          if (next) next();
+        });
+    };
+
+    if (runningPreviewJobs < MAX_PREVIEW_JOBS) run();
+    else pendingPreviewJobs.push(run);
+  });
+}
+
 let databasePromise: Promise<IDBDatabase> | null = null;
 let globalMuted = true;
 
@@ -102,19 +215,29 @@ function arbitratePlayback() {
   let best: object | null = null;
   let bestScore = -Infinity;
 
-  for (const [key, candidate] of Array.from(candidates.entries())) {
-    const isWinner = key === currentWinner;
+  // Nothing plays until the user has genuinely scrolled (protects the first
+  // post in the feed from autoplaying on load).
+  if (userScrolled) {
+    for (const [key, candidate] of Array.from(candidates.entries())) {
+      const isWinner = key === currentWinner;
 
-    if (candidate.coverage < (isWinner ? STOP_BELOW : PLAY_AT)) continue;
+      // Strict centre rule: the video's middle must sit at the screen's
+      // middle. The current winner gets a slightly wider band so playback
+      // does not flicker, but it stops as soon as it drifts past it.
+      const centerLimit = isWinner ? CENTER_STOP_AT : CENTER_PLAY_AT;
+      if (candidate.centerDistance > centerLimit) continue;
 
-    const score =
-      candidate.coverage * 1.5 -
-      candidate.centerDistance * 1.25 +
-      (isWinner ? SWITCH_MARGIN : 0);
+      if (candidate.coverage < (isWinner ? STOP_BELOW : PLAY_AT)) continue;
 
-    if (score > bestScore) {
-      best = key;
-      bestScore = score;
+      const score =
+        candidate.coverage * 1.5 -
+        candidate.centerDistance * 1.25 +
+        (isWinner ? SWITCH_MARGIN : 0);
+
+      if (score > bestScore) {
+        best = key;
+        bestScore = score;
+      }
     }
   }
 
@@ -249,11 +372,39 @@ async function saveCachedPreview(url: string, dataUrl: string): Promise<void> {
   });
 }
 
+// Detect frames that are effectively solid black or solid white so they are
+// never used as a feed preview.
+function isBlankFrame(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): boolean {
+  try {
+    const { data } = context.getImageData(0, 0, width, height);
+    let dark = 0;
+    let light = 0;
+    let samples = 0;
+
+    for (let i = 0; i < data.length; i += 4 * 37) {
+      const sum = data[i] + data[i + 1] + data[i + 2];
+      if (sum < 30) dark += 1;
+      else if (sum > 720) light += 1;
+      samples += 1;
+    }
+
+    return samples > 0 && (dark / samples > 0.985 || light / samples > 0.985);
+  } catch {
+    return false;
+  }
+}
+
 // Generate a preview frame from a video blob or URL
 async function generatePreviewFrame(source: string | Blob): Promise<string | null> {
   return new Promise((resolve) => {
     const video = document.createElement('video');
     let finished = false;
+    let retried = false;
+    let seekTarget = 0;
     let objectUrl: string | null = null;
 
     const finish = (result: string | null) => {
@@ -271,6 +422,8 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
     };
 
     const captureFrame = () => {
+      if (finished) return;
+
       if (!video.videoWidth || !video.videoHeight) {
         finish(null);
         return;
@@ -291,6 +444,24 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
         }
 
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        // Many videos open on a black/white frame. Grab a later frame instead
+        // so the feed never shows a solid colour as the preview.
+        if (
+          !retried &&
+          Number.isFinite(video.duration) &&
+          video.duration > 0.6 &&
+          isBlankFrame(context, canvas.width, canvas.height)
+        ) {
+          retried = true;
+          try {
+            video.currentTime = Math.min(video.duration * 0.35, 2);
+            return;
+          } catch {
+            // Keep the frame we already have if seeking is unavailable.
+          }
+        }
+
         finish(canvas.toDataURL('image/jpeg', 0.82));
       } catch {
         finish(null);
@@ -312,8 +483,14 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
     }
 
     video.onloadedmetadata = () => {
-      const targetTime = video.duration > 0.2 ? 0.1 : 0;
-      video.currentTime = targetTime;
+      seekTarget = video.duration > 0.2 ? 0.1 : 0;
+      if (seekTarget > 0) {
+        video.currentTime = seekTarget;
+      }
+    };
+
+    video.onloadeddata = () => {
+      if (seekTarget === 0) captureFrame();
     };
 
     video.onseeked = captureFrame;
@@ -340,46 +517,104 @@ async function getVideoPreview(
     // Continue; preview storage may be unavailable on some browsers.
   }
 
-  let preview: string | null = null;
+  const inflight = previewJobs.get(videoUrl);
+  if (inflight) return inflight;
 
-  if (cachedBlob) {
-    preview = await generatePreviewFrame(cachedBlob);
-  } else if (navigator.onLine) {
-    try {
-      const response = await fetch(videoUrl, {
-        headers: { Range: 'bytes=0-262143' },
-      });
+  const job = enqueuePreviewJob(async () => {
+    const rechecked = previewCache.get(videoUrl);
+    if (rechecked) return rechecked;
 
-      if (response.status === 206) {
-        const blob = await response.blob();
+    let preview: string | null = null;
 
-        if (blob.size > 0) {
-          preview = await generatePreviewFrame(blob);
+    if (cachedBlob) {
+      preview = await generatePreviewFrame(cachedBlob);
+    } else if (navigator.onLine) {
+      try {
+        const response = await fetch(videoUrl, {
+          headers: { Range: 'bytes=0-524287' },
+        });
+
+        if (response.status === 206) {
+          const blob = await response.blob();
+
+          if (blob.size > 0) {
+            preview = await generatePreviewFrame(blob);
+          }
+        } else {
+          // Do not consume a full video response just to create a thumbnail.
+          await response.body?.cancel();
         }
-      } else {
-        // Do not consume a full video response just to create a thumbnail.
-        await response.body?.cancel();
+      } catch {
+        // The direct URL attempt below is the fallback.
       }
-    } catch {
-      // The direct URL attempt below is the fallback.
     }
 
     if (!preview) {
+      // Direct URL attempt. This also works offline when the browser already
+      // holds the video in its HTTP cache, and fails fast when it does not.
       preview = await generatePreviewFrame(videoUrl);
     }
-  }
 
-  if (preview) {
-    previewCache.set(videoUrl, preview);
+    if (preview) {
+      previewCache.set(videoUrl, preview);
+
+      try {
+        await saveCachedPreview(videoUrl, preview);
+      } catch {
+        // Keep the in-memory preview even if persistent storage is unavailable.
+      }
+    }
+
+    return preview;
+  });
+
+  previewJobs.set(videoUrl, job);
+  void job.then(
+    () => {
+      previewJobs.delete(videoUrl);
+    },
+    () => {
+      previewJobs.delete(videoUrl);
+    }
+  );
+
+  return job;
+}
+
+function blobToDataUrl(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve(typeof reader.result === 'string' ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Persist poster images as data URLs so they still render when offline.
+async function cachePosterPreview(videoUrl: string, posterUrl: string): Promise<void> {
+  if (previewCache.has(videoUrl) || !navigator.onLine) return;
+
+  try {
+    const response = await fetch(posterUrl, { mode: 'cors' });
+    if (!response.ok) return;
+
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/') || blob.size === 0) return;
+
+    const dataUrl = await blobToDataUrl(blob);
+    if (!dataUrl) return;
+
+    previewCache.set(videoUrl, dataUrl);
 
     try {
-      await saveCachedPreview(videoUrl, preview);
+      await saveCachedPreview(videoUrl, dataUrl);
     } catch {
-      // Keep the in-memory preview even if persistent storage is unavailable.
+      // In-memory cache is still enough for this session.
     }
+  } catch {
+    // Poster stays as a normal URL; generation paths remain available.
   }
-
-  return preview;
 }
 
 function probeVideoDimensions(url: string): Promise<Dimensions | null> {
@@ -446,10 +681,13 @@ export default function AutoPlayVideo({
   const [hasError, setHasError] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(globalMuted);
+  const [containerSize, setContainerSize] = useState<Dimensions | null>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => {
+    const cached = previewCache.get(videoUrl);
+    if (cached) return cached;
     if (posterUrl && !posterUrl.includes('#t=')) return posterUrl;
-    return previewCache.get(videoUrl) || null;
+    return null;
   });
 
   const [dimensions, setDimensions] = useState<Dimensions | null>(
@@ -472,22 +710,53 @@ export default function AutoPlayVideo({
     };
   }, []);
 
+  // Measure the real card box so the video can be sized to cover it exactly
+  // on every screen (this is what removes the empty sides on mobile).
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+
+      const width = Math.round(entry.contentRect.width);
+      const height = Math.round(entry.contentRect.height);
+
+      setContainerSize((current) =>
+        current && current.width === width && current.height === height
+          ? current
+          : { width, height }
+      );
+
+      refreshPlaybackCandidates();
+    });
+
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, []);
+
   // Load previews shortly before posts enter the screen.
   useEffect(() => {
     let cancelled = false;
     const container = containerRef.current;
     const actualPoster = posterUrl && !posterUrl.includes('#t=') ? posterUrl : null;
 
-    if (actualPoster) {
-      setPreviewUrl(actualPoster);
-      return;
-    }
+    // Show whatever we already have immediately; never leave the previous
+    // video's preview on screen when the URL changes.
+    const immediate = previewCache.get(videoUrl) || actualPoster;
+    setPreviewUrl(immediate ?? null);
+
+    const applyPreview = (url: string | null) => {
+      if (!cancelled && url) setPreviewUrl(url);
+    };
 
     const loadPreview = async () => {
       const cached = previewCache.get(videoUrl);
 
       if (cached) {
-        if (!cancelled) setPreviewUrl(cached);
+        applyPreview(cached);
         return;
       }
 
@@ -498,7 +767,7 @@ export default function AutoPlayVideo({
 
         if (storedPreview) {
           previewCache.set(videoUrl, storedPreview);
-          setPreviewUrl(storedPreview);
+          applyPreview(storedPreview);
           return;
         }
       } catch {
@@ -512,25 +781,27 @@ export default function AutoPlayVideo({
 
         if (cachedBlob) {
           hasDownloadedRef.current = true;
-          const preview = await getVideoPreview(videoUrl, cachedBlob);
-
-          if (!cancelled && preview) {
-            setPreviewUrl(preview);
-          }
-
+          applyPreview(await getVideoPreview(videoUrl, cachedBlob));
           return;
         }
       } catch {
         // Ignore IndexedDB errors and try the online preview path.
       }
 
-      if (navigator.onLine) {
-        const preview = await getVideoPreview(videoUrl);
+      if (actualPoster) {
+        applyPreview(actualPoster);
 
-        if (!cancelled && preview) {
-          setPreviewUrl(preview);
+        if (navigator.onLine) {
+          await cachePosterPreview(videoUrl, actualPoster);
+          applyPreview(previewCache.get(videoUrl) ?? null);
         }
+
+        return;
       }
+
+      // Generates + persists while online; offline it can still succeed from
+      // the browser's HTTP cache.
+      applyPreview(await getVideoPreview(videoUrl));
     };
 
     if (!container || !('IntersectionObserver' in window)) {
@@ -548,7 +819,7 @@ export default function AutoPlayVideo({
           void loadPreview();
         }
       },
-      { rootMargin: '1000px 0px' }
+      { rootMargin: '1500px 0px' }
     );
 
     previewObserver.observe(container);
@@ -577,6 +848,9 @@ export default function AutoPlayVideo({
 
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+      // Never replace a good preview with a solid black/white frame.
+      if (isBlankFrame(context, canvas.width, canvas.height)) return;
+
       const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
 
       previewCache.set(videoUrl, dataUrl);
@@ -590,6 +864,7 @@ export default function AutoPlayVideo({
   const stopPlayback = useCallback(() => {
     tokenRef.current += 1;
 
+    // Leaving the centre immediately cancels any in-flight download too.
     downloadAbortRef.current?.abort();
     downloadAbortRef.current = null;
 
@@ -731,6 +1006,12 @@ export default function AutoPlayVideo({
 
   // Reset safely when the video URL changes.
   useEffect(() => {
+    // Cancel anything still loading for the previous URL so a stale download
+    // can never attach the old video after the reset.
+    tokenRef.current += 1;
+    downloadAbortRef.current?.abort();
+    downloadAbortRef.current = null;
+
     setDimensions(videoDimensions.get(videoUrl) || null);
     setHasError(false);
     setHasStarted(false);
@@ -754,6 +1035,8 @@ export default function AutoPlayVideo({
     if (progressRef.current) {
       progressRef.current.style.width = '0%';
     }
+
+    refreshPlaybackCandidates();
   }, [videoUrl]);
 
   // Probe dimensions before the video reaches the screen.
@@ -778,6 +1061,7 @@ export default function AutoPlayVideo({
 
           videoDimensions.set(videoUrl, measured);
           setDimensions((current) => current || measured);
+          refreshPlaybackCandidates();
         });
       },
       { rootMargin: '800px 0px' }
@@ -812,6 +1096,7 @@ export default function AutoPlayVideo({
 
       videoDimensions.set(videoUrl, measured);
       setDimensions(measured);
+      refreshPlaybackCandidates();
     }
 
     const resumeAt = resumeTimeRef.current;
@@ -829,8 +1114,9 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
-  // Scroll-aware autoplay: only the most visible video near the viewport centre
-  // plays. It pauses when it scrolls out, and the next eligible video takes over.
+  // Scroll-aware autoplay: only the video sitting at the exact centre of the
+  // screen plays. It pauses (and cancels downloads) the moment it drifts away
+  // from the centre, and the next centred video takes over.
   useEffect(() => {
     mountedRef.current = true;
 
@@ -924,17 +1210,65 @@ export default function AutoPlayVideo({
 
   const displayRatio = Math.max(MIN_RATIO, naturalRatio);
 
+  // Exact "cover" sizing: fill the whole card box, trimming only the overflow
+  // (a little of the top/bottom or sides). Native resolution is preserved, so
+  // there is no stretching blur and the card never grows taller.
+  const coverSize =
+    dimensions && containerSize && containerSize.width && containerSize.height
+      ? (() => {
+          const scale = Math.max(
+            containerSize.width / dimensions.width,
+            containerSize.height / dimensions.height
+          );
+
+          return {
+            width: Math.ceil(dimensions.width * scale),
+            height: Math.ceil(dimensions.height * scale),
+          };
+        })()
+      : null;
+
+  const fillStyle: CSSProperties = coverSize
+    ? {
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: `${coverSize.width}px`,
+        height: `${coverSize.height}px`,
+        maxWidth: 'none',
+        maxHeight: 'none',
+        transform: 'translate(-50%, -50%)',
+        objectFit: 'cover',
+        objectPosition: 'center',
+      }
+    : {
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        minWidth: '100%',
+        minHeight: '100%',
+        objectFit: 'cover',
+        objectPosition: 'center',
+      };
+
   return (
     <div
       ref={containerRef}
-      className="relative block w-full min-w-0 self-stretch overflow-hidden bg-black"
+      className="relative block w-full min-w-0 self-stretch overflow-hidden"
       style={{
         width: '100%',
         aspectRatio: String(displayRatio),
         height: 'auto',
-        maxHeight: 'none',
+        maxHeight: CARD_MAX_HEIGHT,
       }}
     >
+      {/* Soft animated placeholder — never a solid black/white block. It only
+          shows for the brief moment before a real preview exists. */}
+      {!previewUrl && (
+        <div className="pointer-events-none absolute inset-0 z-0 animate-pulse bg-gradient-to-br from-neutral-200 via-neutral-100 to-neutral-300 dark:from-neutral-900 dark:via-neutral-800 dark:to-neutral-900" />
+      )}
+
       {/* Always-visible video preview */}
       {previewUrl && (
         <img
@@ -942,11 +1276,13 @@ export default function AutoPlayVideo({
           alt="Video preview"
           loading="eager"
           decoding="async"
-          className="absolute inset-0 z-[1] h-full w-full object-cover object-center"
+          draggable={false}
+          onError={() => setPreviewUrl(null)}
+          className="pointer-events-none absolute z-[1] select-none"
           style={{
-            width: '100%',
-            height: '100%',
+            ...fillStyle,
             opacity: hasStarted ? 0 : 1,
+            transition: 'opacity 200ms ease',
           }}
         />
       )}
@@ -971,18 +1307,24 @@ export default function AutoPlayVideo({
         onPlaying={() => {
           setIsLoading(false);
           setHasStarted(true);
+
+          // Guarantee a real preview exists even if earlier generation failed.
+          if (!previewCache.has(videoUrl)) {
+            window.setTimeout(() => {
+              const current = videoRef.current;
+              if (visibleRef.current && current && !current.paused) {
+                captureCurrentFrame();
+              }
+            }, 600);
+          }
         }}
         onWaiting={() => {
           if (visibleRef.current) setIsLoading(true);
         }}
-        className={`absolute inset-0 block h-full w-full ${
-          hasError ? 'hidden' : ''
-        }`}
+        className={`absolute block ${hasError ? 'hidden' : ''}`}
         style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          objectPosition: 'center',
+          ...fillStyle,
+          backgroundColor: 'transparent',
         }}
         onError={() => {
           if (videoRef.current?.getAttribute('src')) {
