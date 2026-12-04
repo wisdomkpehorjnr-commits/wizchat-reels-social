@@ -1,6 +1,6 @@
 import VerifiedBadge from '@/components/VerifiedBadge';
 import { useMemo, useState, useEffect, useRef, type ElementType } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,10 +22,13 @@ import {
   Check,
   X,
   UserCheck,
+  UserRound,
   MessageSquareText,
   WifiOff,
   UserRoundPlus,
   RefreshCw,
+  MoreHorizontal,
+  ChevronRight,
 } from 'lucide-react';
 import { Friend, User } from '@/types';
 import { dataService } from '@/services/dataService';
@@ -65,24 +68,22 @@ const saveFriendsToCache = (friends: Friend[]) => {
 };
 
 /* ------------------------------------------------------------------ */
-/* Native glass visual language — semantic tokens only, so every       */
-/* theme (including ultra) stays pure.                                 */
+/* Native surface language — semantic tokens only.                     */
 /* ------------------------------------------------------------------ */
 
-const GLASS_CARD =
-  'rounded-2xl bg-card/70 ring-1 ring-inset ring-border/40';
+const GROUP_SURFACE =
+  'overflow-hidden rounded-3xl bg-card ring-1 ring-inset ring-border/40';
 
-const FriendAvatar = ({
+const PersonAvatar = ({
   person,
-  size = 'normal',
+  size = 48,
 }: {
   person: User;
-  size?: 'small' | 'normal';
+  size?: number;
 }) => (
   <Avatar
-    className={`shrink-0 ring-1 ring-primary/15 ${
-      size === 'normal' ? 'h-[52px] w-[52px]' : 'h-11 w-11'
-    }`}
+    className="shrink-0 ring-1 ring-border/40"
+    style={{ width: size, height: size }}
   >
     <AvatarImage src={person.avatar} />
     <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">
@@ -95,14 +96,16 @@ const EmptyState = ({
   icon: Icon,
   title,
   description,
+  actionLabel,
+  onAction,
 }: {
   icon: ElementType;
   title: string;
   description: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }) => (
-  <div
-    className={`wiz-rise flex min-h-[240px] w-full flex-col items-center justify-center rounded-3xl bg-card/70 px-6 py-10 text-center ring-1 ring-inset ring-border/40`}
-  >
+  <div className="wiz-rise flex min-h-[240px] w-full flex-col items-center justify-center rounded-3xl bg-card px-6 py-10 text-center ring-1 ring-inset ring-border/40">
     <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
       <Icon className="h-7 w-7" strokeWidth={1.8} />
     </div>
@@ -114,23 +117,29 @@ const EmptyState = ({
     <p className="mt-1.5 max-w-[17rem] text-[13.5px] leading-relaxed text-muted-foreground">
       {description}
     </p>
+
+    {actionLabel && onAction && (
+      <Button
+        onClick={onAction}
+        className="mt-5 h-10 rounded-full px-6 text-[13px] font-bold shadow-sm shadow-primary/25 transition-transform duration-150 active:scale-95"
+      >
+        {actionLabel}
+      </Button>
+    )}
   </div>
 );
 
 const RowSkeleton = ({ delay }: { delay: number }) => (
   <div
-    className={`wiz-rise flex items-center gap-3 p-3 ${GLASS_CARD}`}
+    className="wiz-rise flex items-center gap-3 rounded-3xl bg-card p-3.5 ring-1 ring-inset ring-border/40"
     style={{ animationDelay: `${delay}ms` }}
   >
-    <Skeleton className="h-[52px] w-[52px] shrink-0 rounded-full" />
+    <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
     <div className="min-w-0 flex-1 space-y-2">
       <Skeleton className="h-3.5 w-2/5 rounded-full" />
       <Skeleton className="h-3 w-1/4 rounded-full" />
     </div>
-    <div className="flex shrink-0 items-center gap-1.5">
-      <Skeleton className="h-9 w-9 rounded-full" />
-      <Skeleton className="h-9 w-9 rounded-full" />
-    </div>
+    <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
   </div>
 );
 
@@ -203,7 +212,13 @@ const Friends = () => {
   const [openingChatId, setOpeningChatId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FriendsTab>('friends');
   const [condensed, setCondensed] = useState(false);
+  const [actionSheet, setActionSheet] = useState<{
+    friendId: string;
+    friendUser: User;
+  } | null>(null);
+
   const hasLoadedRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (tabCachedFriends) {
@@ -292,8 +307,7 @@ const Friends = () => {
     };
   }, []);
 
-  // Condense the glass app bar on real vertical scroll (window or any
-  // nested scroll container). Horizontal scrollers are ignored.
+  // Condense the native app bar on real vertical scroll.
   useEffect(() => {
     const handleScroll = (event: Event) => {
       const target = event.target;
@@ -318,6 +332,25 @@ const Friends = () => {
       document.removeEventListener('scroll', handleScroll, true);
     };
   }, []);
+
+  // Lock body scroll + close on Escape while the action sheet is open.
+  useEffect(() => {
+    if (!actionSheet) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActionSheet(null);
+    };
+
+    window.addEventListener('keydown', handleKey);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [actionSheet]);
 
   const loadFriends = async (silent = false) => {
     if (!user) return;
@@ -601,10 +634,40 @@ const Friends = () => {
       ? friend.addressee
       : friend.requester;
 
-  const activeIndex = Math.max(0, TAB_ORDER.indexOf(activeTab));
+  // iOS-style alphabetical grouping for the friends list.
+  const friendGroups = useMemo(() => {
+    const groups = new Map<string, Friend[]>();
 
-  const totalConnections =
-    acceptedFriends.length + pendingRequests.length + sentRequests.length;
+    const sorted = [...acceptedFriends].sort((a, b) =>
+      (getFriendUser(a).name || '').localeCompare(
+        getFriendUser(b).name || ''
+      )
+    );
+
+    sorted.forEach((friend) => {
+      const first = (getFriendUser(friend).name || '')
+        .trim()
+        .charAt(0)
+        .toUpperCase();
+
+      const key = /[A-Z]/.test(first) ? first : '#';
+      const bucket = groups.get(key) || [];
+      bucket.push(friend);
+      groups.set(key, bucket);
+    });
+
+    return Array.from(groups.entries()).sort(([a], [b]) => {
+      if (a === '#') return 1;
+      if (b === '#') return -1;
+      return a.localeCompare(b);
+    });
+  }, [friends, user?.id]);
+
+  const isSearching = searchTerm.trim().length > 0;
+  const activeIndex = Math.max(0, TAB_ORDER.indexOf(activeTab));
+  const sheetFollowing = actionSheet
+    ? Boolean(followingStates[actionSheet.friendUser.id])
+    : false;
 
   return (
     <Layout>
@@ -613,11 +676,25 @@ const Friends = () => {
           from { opacity: 0; transform: translateY(8px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes wizSheetUp {
+          from { transform: translateY(100%); }
+          to { transform: translateY(0); }
+        }
+        @keyframes wizScrimIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
         .wiz-rise {
           animation: wizRise 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
         }
+        .wiz-sheet {
+          animation: wizSheetUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .wiz-scrim {
+          animation: wizScrimIn 0.2s ease;
+        }
         @media (prefers-reduced-motion: reduce) {
-          .wiz-rise { animation: none; }
+          .wiz-rise, .wiz-sheet, .wiz-scrim { animation: none; }
         }
       `}</style>
 
@@ -633,16 +710,16 @@ const Friends = () => {
           onValueChange={(value) => setActiveTab(value as FriendsTab)}
           className="w-full"
         >
-          {/* ---------------- Frosted glass app bar ---------------- */}
+          {/* ---------------- Native app bar ---------------- */}
           <div
-            className={`sticky top-0 z-30 bg-background/70 backdrop-blur-2xl transition-[box-shadow,border-color] duration-300 ${
+            className={`sticky top-0 z-30 bg-background/85 backdrop-blur-xl transition-[box-shadow,border-color] duration-300 ${
               condensed
-                ? 'border-b border-border/60 shadow-[0_4px_20px_-12px_rgba(0,0,0,0.35)]'
+                ? 'border-b border-border/50 shadow-[0_4px_20px_-12px_rgba(0,0,0,0.3)]'
                 : 'border-b border-transparent'
             }`}
             style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
           >
-            <div className="mx-auto w-full max-w-3xl px-4">
+            <div className="mx-auto w-full max-w-2xl px-4">
               <header className="flex select-none items-center justify-between gap-3 pb-2.5 pt-3">
                 <div className="min-w-0">
                   <h1
@@ -659,9 +736,7 @@ const Friends = () => {
                     }`}
                   >
                     <p className="truncate text-xs font-medium text-muted-foreground">
-                      {totalConnections > 0
-                        ? `${acceptedFriends.length} friends · ${pendingRequests.length} requests · ${sentRequests.length} sent`
-                        : 'Your people, your connections.'}
+                      {acceptedFriends.length} friends · {pendingRequests.length} requests
                     </p>
                   </div>
                 </div>
@@ -689,10 +764,11 @@ const Friends = () => {
               </header>
 
               {/* Capsule search */}
-              <div className="relative flex items-center">
+              <div className="relative flex items-center pb-2.5">
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted-foreground" />
 
                 <Input
+                  ref={searchInputRef}
                   placeholder="Search people"
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
@@ -715,54 +791,54 @@ const Friends = () => {
                 )}
               </div>
 
-              {/* iOS segmented control with sliding pill */}
-              <TabsList className="relative my-2.5 grid h-11 w-full grid-cols-3 rounded-full bg-muted/60 p-1">
-                <span
-                  aria-hidden
-                  className="absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30 transition-transform duration-300"
-                  style={{
-                    width: 'calc((100% - 8px) / 3)',
-                    transform: `translateX(${activeIndex * 100}%)`,
-                    transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                  }}
-                />
+              {/* Sliding segmented control */}
+              {!isSearching && (
+                <TabsList className="relative mb-2.5 grid h-11 w-full grid-cols-3 rounded-full bg-muted/60 p-1">
+                  <span
+                    aria-hidden
+                    className="absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30 transition-transform duration-300"
+                    style={{
+                      width: 'calc((100% - 8px) / 3)',
+                      transform: `translateX(${activeIndex * 100}%)`,
+                      transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  />
 
-                {(
-                  [
-                    { key: 'friends', label: 'Friends', icon: Users, count: acceptedFriends.length },
-                    { key: 'pending', label: 'Requests', icon: Clock, count: pendingRequests.length },
-                    { key: 'sent', label: 'Sent', icon: UserPlus, count: sentRequests.length },
-                  ] as const
-                ).map((tab) => {
-                  const active = activeTab === tab.key;
-                  const TabIcon = tab.icon;
+                  {(
+                    [
+                      { key: 'friends', label: 'Friends', count: acceptedFriends.length },
+                      { key: 'pending', label: 'Requests', count: pendingRequests.length },
+                      { key: 'sent', label: 'Sent', count: sentRequests.length },
+                    ] as const
+                  ).map((tab) => {
+                    const active = activeTab === tab.key;
 
-                  return (
-                    <TabsTrigger
-                      key={tab.key}
-                      value={tab.key}
-                      className="relative z-10 flex h-full touch-manipulation items-center justify-center gap-1 rounded-full text-[12px] font-bold text-muted-foreground transition-colors duration-200 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
-                    >
-                      <TabIcon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{tab.label}</span>
-                      <span
-                        className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tabular-nums ${
-                          active
-                            ? 'bg-primary-foreground/20 text-primary-foreground'
-                            : 'bg-muted-foreground/15 text-muted-foreground'
-                        }`}
+                    return (
+                      <TabsTrigger
+                        key={tab.key}
+                        value={tab.key}
+                        className="relative z-10 flex h-full touch-manipulation items-center justify-center gap-1.5 rounded-full text-[13px] font-bold text-muted-foreground transition-colors duration-200 data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
                       >
-                        {tab.count}
-                      </span>
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
+                        <span className="truncate">{tab.label}</span>
+                        <span
+                          className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tabular-nums ${
+                            active
+                              ? 'bg-primary-foreground/20 text-primary-foreground'
+                              : 'bg-muted-foreground/15 text-muted-foreground'
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+              )}
             </div>
           </div>
 
-          <div className="mx-auto w-full max-w-3xl px-4 pt-3">
-            {/* Offline notice — theme-pure muted glass */}
+          <div className="mx-auto w-full max-w-2xl px-4 pt-3">
+            {/* Offline notice */}
             {isOffline && (
               <div className="wiz-rise mb-4 flex items-start gap-2.5 rounded-2xl bg-muted/60 p-3.5 ring-1 ring-inset ring-border/40">
                 <WifiOff className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
@@ -772,12 +848,12 @@ const Friends = () => {
               </div>
             )}
 
-            {/* ---------------- Search results ---------------- */}
-            {searchTerm.trim() && (
-              <section className="mb-5 w-full">
-                <div className="mb-2.5 flex select-none items-center gap-2 px-0.5">
-                  <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
-                    Search results
+            {/* ---------------- Search mode ---------------- */}
+            {isSearching ? (
+              <section className="w-full">
+                <div className="mb-2.5 flex select-none items-center gap-2 px-1">
+                  <h2 className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Results
                   </h2>
 
                   {searchLoading && (
@@ -792,40 +868,45 @@ const Friends = () => {
                     ))}
                   </div>
                 ) : searchResults.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className={GROUP_SURFACE}>
                     {searchResults.map((searchUser, index) => (
                       <div
                         key={searchUser.id}
-                        style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-                        className={`wiz-rise flex min-w-0 select-none items-center gap-3 p-3 ${GLASS_CARD}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/profile/${searchUser.username}`)}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            navigate(`/profile/${searchUser.username}`);
+                          }
+                        }}
+                        className={`flex cursor-pointer touch-manipulation select-none items-center gap-3 px-3.5 py-3 outline-none transition-colors duration-150 active:bg-muted/50 focus-visible:bg-muted/40 ${
+                          index !== searchResults.length - 1
+                            ? 'border-b border-border/30'
+                            : ''
+                        }`}
                       >
-                        <Link
-                          to={`/profile/${searchUser.username}`}
-                          className="shrink-0 transition-opacity duration-150 active:opacity-60"
-                          aria-label={`View ${searchUser.name}'s profile`}
-                        >
-                          <FriendAvatar person={searchUser} size="small" />
-                        </Link>
+                        <PersonAvatar person={searchUser} size={44} />
 
                         <div className="min-w-0 flex-1">
-                          <Link
-                            to={`/profile/${searchUser.username}`}
-                            className="block transition-opacity duration-150 active:opacity-60"
-                          >
-                            <h3 className="flex items-center truncate text-[15px] font-bold text-foreground">
-                              <span className="truncate">{searchUser.name}</span>
-                              {(searchUser as any)?.is_verified && (
-                                <VerifiedBadge size={14} className="ml-1 shrink-0" />
-                              )}
-                            </h3>
-                            <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                              @{searchUser.username}
-                            </p>
-                          </Link>
+                          <h3 className="flex items-center truncate text-[15px] font-bold text-foreground">
+                            <span className="truncate">{searchUser.name}</span>
+                            {(searchUser as any)?.is_verified && (
+                              <VerifiedBadge size={14} className="ml-1 shrink-0" />
+                            )}
+                          </h3>
+                          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                            @{searchUser.username}
+                          </p>
                         </div>
 
                         <Button
-                          onClick={() => sendFriendRequest(searchUser.id)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            sendFriendRequest(searchUser.id);
+                          }}
                           size="sm"
                           className="h-9 shrink-0 rounded-full px-4 text-xs font-bold shadow-sm shadow-primary/25 transition-transform duration-150 active:scale-95"
                         >
@@ -836,323 +917,454 @@ const Friends = () => {
                     ))}
                   </div>
                 ) : !searchLoading ? (
-                  <div className="wiz-rise rounded-2xl bg-muted/40 px-4 py-8 text-center ring-1 ring-inset ring-border/30">
-                    <Search className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-                    <p className="text-sm font-bold text-foreground">
-                      No people found
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Try another name or username.
-                    </p>
-                  </div>
+                  <EmptyState
+                    icon={Search}
+                    title="No people found"
+                    description="Try another name or username."
+                    actionLabel="Clear search"
+                    onAction={() => {
+                      setSearchTerm('');
+                      setSearchResults([]);
+                    }}
+                  />
                 ) : null}
               </section>
-            )}
-
-            {/* ---------------- Friends ---------------- */}
-            <TabsContent value="friends" className="mt-0 w-full space-y-3">
-              <div className="flex select-none items-center gap-2 px-0.5">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
-                  Your friends
-                </h2>
-
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-muted-foreground">
-                  {acceptedFriends.length}
-                </span>
-              </div>
-
-              {loading && !isOffline ? (
-                <div className="space-y-2">
-                  {[...Array(6)].map((_, index) => (
-                    <RowSkeleton key={index} delay={index * 60} />
-                  ))}
-                </div>
-              ) : acceptedFriends.length > 0 ? (
-                <div className="space-y-2">
-                  {acceptedFriends.map((friend, index) => {
-                    const friendUser = getFriendUser(friend);
-                    const isFollowing = Boolean(followingStates[friendUser.id]);
-
-                    return (
-                      <article
-                        key={friend.id}
-                        style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-                        className={`wiz-rise flex min-w-0 select-none items-center gap-3 p-3 ${GLASS_CARD}`}
-                      >
-                        <Link
-                          to={`/profile/${friendUser.username}`}
-                          className="shrink-0 transition-opacity duration-150 active:opacity-60"
-                          aria-label={`View ${friendUser.name}'s profile`}
-                        >
-                          <FriendAvatar person={friendUser} />
-                        </Link>
-
-                        <div className="min-w-0 flex-1">
-                          <Link
-                            to={`/profile/${friendUser.username}`}
-                            className="block transition-opacity duration-150 active:opacity-60"
+            ) : (
+              <>
+                {/* ---------------- Friends ---------------- */}
+                <TabsContent value="friends" className="mt-0 w-full space-y-4">
+                  {/* Requests attention strip */}
+                  {pendingRequests.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('pending')}
+                      className="wiz-rise flex w-full touch-manipulation select-none items-center gap-3 rounded-3xl bg-primary/10 p-3.5 text-left ring-1 ring-inset ring-primary/15 outline-none transition-transform duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <div className="flex shrink-0 -space-x-2.5">
+                        {pendingRequests.slice(0, 3).map((request) => (
+                          <Avatar
+                            key={request.id}
+                            className="h-10 w-10 ring-2 ring-card"
                           >
+                            <AvatarImage src={request.requester.avatar} />
+                            <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">
+                              {request.requester.name?.charAt(0)?.toUpperCase() || '?'}
+                            </AvatarFallback>
+                          </Avatar>
+                        ))}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14px] font-bold text-foreground">
+                          {pendingRequests.length}{' '}
+                          {pendingRequests.length === 1 ? 'friend request' : 'friend requests'}
+                        </p>
+                        <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                          Tap to review
+                        </p>
+                      </div>
+
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <ChevronRight className="h-4 w-4" />
+                      </span>
+                    </button>
+                  )}
+
+                  {loading && !isOffline ? (
+                    <div className="space-y-2">
+                      {[...Array(6)].map((_, index) => (
+                        <RowSkeleton key={index} delay={index * 60} />
+                      ))}
+                    </div>
+                  ) : acceptedFriends.length > 0 ? (
+                    <>
+                      {friendGroups.map(([letter, group]) => (
+                        <section key={letter}>
+                          <h2 className="mb-1.5 select-none px-4 text-[12px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                            {letter}
+                          </h2>
+
+                          <div className={GROUP_SURFACE}>
+                            {group.map((friend, index) => {
+                              const friendUser = getFriendUser(friend);
+
+                              return (
+                                <div
+                                  key={friend.id}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`View ${friendUser.name}'s profile`}
+                                  onClick={() => navigate(`/profile/${friendUser.username}`)}
+                                  onKeyDown={(event) => {
+                                    if (event.target !== event.currentTarget) return;
+                                    if (event.key === 'Enter' || event.key === ' ') {
+                                      event.preventDefault();
+                                      navigate(`/profile/${friendUser.username}`);
+                                    }
+                                  }}
+                                  className={`flex cursor-pointer touch-manipulation select-none items-center gap-3 px-3.5 py-3 outline-none transition-colors duration-150 active:bg-muted/50 focus-visible:bg-muted/40 ${
+                                    index !== group.length - 1
+                                      ? 'border-b border-border/30'
+                                      : ''
+                                  }`}
+                                >
+                                  <PersonAvatar person={friendUser} />
+
+                                  <div className="min-w-0 flex-1">
+                                    <h3 className="flex items-center truncate text-[15px] font-bold leading-tight text-foreground">
+                                      <span className="truncate">{friendUser.name}</span>
+                                      {(friendUser as any)?.is_verified && (
+                                        <VerifiedBadge size={14} className="ml-1 shrink-0" />
+                                      )}
+                                    </h3>
+
+                                    <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                                      @{friendUser.username}
+                                    </p>
+                                  </div>
+
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      size="icon"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        openChat(friendUser);
+                                      }}
+                                      disabled={openingChatId === friendUser.id}
+                                      aria-label={`Message ${friendUser.name}`}
+                                      className="h-9 w-9 shrink-0 rounded-full bg-primary/10 p-0 text-primary shadow-none ring-1 ring-inset ring-primary/15 transition-transform duration-150 hover:bg-primary/15 active:scale-90"
+                                    >
+                                      {openingChatId === friendUser.id ? (
+                                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                                      ) : (
+                                        <MessageSquareText className="h-4 w-4" />
+                                      )}
+                                    </Button>
+
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        setActionSheet({
+                                          friendId: friend.id,
+                                          friendUser,
+                                        });
+                                      }}
+                                      aria-label={`More actions for ${friendUser.name}`}
+                                      className="h-9 w-9 shrink-0 rounded-full bg-muted/70 p-0 text-muted-foreground shadow-none transition-transform duration-150 hover:bg-muted hover:text-foreground active:scale-90"
+                                    >
+                                      <MoreHorizontal className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      ))}
+
+                      {acceptedFriends.length > 4 && (
+                        <div className="flex select-none items-center justify-center gap-2.5 py-5 text-muted-foreground/70">
+                          <span className="h-px w-8 rounded-full bg-border" />
+                          <Check className="h-3.5 w-3.5" />
+                          <span className="text-[11px] font-semibold">
+                            You're all caught up
+                          </span>
+                          <span className="h-px w-8 rounded-full bg-border" />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <EmptyState
+                      icon={isOffline ? WifiOff : Users}
+                      title={isOffline ? 'Your friends will appear here' : 'No friends yet'}
+                      description={
+                        isOffline
+                          ? "Your saved friends will be available here. They'll refresh when you're back online."
+                          : 'Search for people, send friend requests, and start building your circle.'
+                      }
+                      actionLabel={isOffline ? undefined : 'Find people'}
+                      onAction={
+                        isOffline
+                          ? undefined
+                          : () => searchInputRef.current?.focus()
+                      }
+                    />
+                  )}
+                </TabsContent>
+
+                {/* ---------------- Incoming requests ---------------- */}
+                <TabsContent value="pending" className="mt-0 w-full space-y-3">
+                  {pendingRequests.length > 0 ? (
+                    <div className={GROUP_SURFACE}>
+                      {pendingRequests.map((request, index) => (
+                        <div
+                          key={request.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => navigate(`/profile/${request.requester.username}`)}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              navigate(`/profile/${request.requester.username}`);
+                            }
+                          }}
+                          className={`flex cursor-pointer touch-manipulation select-none items-center gap-3 px-3.5 py-3 outline-none transition-colors duration-150 active:bg-muted/50 focus-visible:bg-muted/40 ${
+                            index !== pendingRequests.length - 1
+                              ? 'border-b border-border/30'
+                              : ''
+                          }`}
+                        >
+                          <PersonAvatar person={request.requester} />
+
+                          <div className="min-w-0 flex-1">
                             <h3 className="flex items-center truncate text-[15px] font-bold leading-tight text-foreground">
-                              <span className="truncate">{friendUser.name}</span>
-                              {(friendUser as any)?.is_verified && (
+                              <span className="truncate">
+                                {request.requester.name}
+                              </span>
+                              {(request.requester as any)?.is_verified && (
                                 <VerifiedBadge size={14} className="ml-1 shrink-0" />
                               )}
                             </h3>
 
                             <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                              @{friendUser.username}
+                              @{request.requester.username}
                             </p>
-                          </Link>
-                        </div>
 
-                        {/* Icon-first circular actions */}
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="icon"
-                            onClick={() =>
-                              handleFollowToggle(friendUser.id, isFollowing)
-                            }
-                            aria-label={
-                              isFollowing
-                                ? `Unfollow ${friendUser.name}`
-                                : `Follow ${friendUser.name}`
-                            }
-                            title={isFollowing ? 'Following' : 'Follow'}
-                            className={`h-9 w-9 shrink-0 rounded-full p-0 shadow-none transition-transform duration-150 active:scale-90 sm:h-10 sm:w-10 ${
-                              isFollowing
-                                ? 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/15 hover:bg-primary/15'
-                                : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                            }`}
-                          >
-                            {isFollowing ? (
-                              <UserCheck className="h-4 w-4" />
-                            ) : (
-                              <UserPlus className="h-4 w-4" />
-                            )}
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="icon"
-                            onClick={() => openChat(friendUser)}
-                            disabled={openingChatId === friendUser.id}
-                            aria-label={`Message ${friendUser.name}`}
-                            title="Message"
-                            className="h-9 w-9 shrink-0 rounded-full bg-primary/10 p-0 text-primary shadow-none ring-1 ring-inset ring-primary/15 transition-transform duration-150 hover:bg-primary/15 active:scale-90 sm:h-10 sm:w-10"
-                          >
-                            {openingChatId === friendUser.id ? (
-                              <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-                            ) : (
-                              <MessageSquareText className="h-4 w-4" />
-                            )}
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() =>
-                              setConfirmRemove({
-                                friendId: friend.id,
-                                friendUser,
-                              })
-                            }
-                            aria-label={`Remove ${friendUser.name}`}
-                            title="Remove friend"
-                            className="h-9 w-9 shrink-0 rounded-full bg-destructive/10 p-0 text-destructive shadow-none transition-transform duration-150 hover:bg-destructive/15 hover:text-destructive active:scale-90 sm:h-10 sm:w-10"
-                          >
-                            <UserMinus className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState
-                  icon={isOffline ? WifiOff : Users}
-                  title={isOffline ? 'Your friends will appear here' : 'No friends yet'}
-                  description={
-                    isOffline
-                      ? "Your saved friends will be available here. They'll refresh when you're back online."
-                      : 'Search for people above, send friend requests, and start building your circle.'
-                  }
-                />
-              )}
-
-              {!loading && acceptedFriends.length > 4 && (
-                <div className="flex select-none items-center justify-center gap-2.5 py-6 text-muted-foreground/70">
-                  <span className="h-px w-8 rounded-full bg-border" />
-                  <Check className="h-3.5 w-3.5" />
-                  <span className="text-[11px] font-semibold">
-                    You're all caught up
-                  </span>
-                  <span className="h-px w-8 rounded-full bg-border" />
-                </div>
-              )}
-            </TabsContent>
-
-            {/* ---------------- Incoming requests ---------------- */}
-            <TabsContent value="pending" className="mt-0 w-full space-y-3">
-              <div className="flex select-none items-center gap-2 px-0.5">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
-                  Friend requests
-                </h2>
-
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-muted-foreground">
-                  {pendingRequests.length}
-                </span>
-              </div>
-
-              {pendingRequests.length > 0 ? (
-                <div className="space-y-2">
-                  {pendingRequests.map((request, index) => (
-                    <article
-                      key={request.id}
-                      style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-                      className={`wiz-rise flex min-w-0 select-none items-center gap-3 p-3 ${GLASS_CARD}`}
-                    >
-                      <Link
-                        to={`/profile/${request.requester.username}`}
-                        className="shrink-0 transition-opacity duration-150 active:opacity-60"
-                        aria-label={`View ${request.requester.name}'s profile`}
-                      >
-                        <FriendAvatar person={request.requester} />
-                      </Link>
-
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          to={`/profile/${request.requester.username}`}
-                          className="block transition-opacity duration-150 active:opacity-60"
-                        >
-                          <h3 className="flex items-center truncate text-[15px] font-bold leading-tight text-foreground">
-                            <span className="truncate">
-                              {request.requester.name}
+                            <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                              <Clock className="h-3 w-3" />
+                              Waiting for you
                             </span>
-                            {(request.requester as any)?.is_verified && (
-                              <VerifiedBadge size={14} className="ml-1 shrink-0" />
-                            )}
-                          </h3>
+                          </div>
 
-                          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                            @{request.requester.username}
-                          </p>
-                        </Link>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <Button
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                acceptFriendRequest(request.id);
+                              }}
+                              size="sm"
+                              className="h-9 rounded-full px-4 text-xs font-bold shadow-sm shadow-primary/25 transition-transform duration-150 active:scale-95"
+                            >
+                              <Check className="mr-1 h-3.5 w-3.5" />
+                              Accept
+                            </Button>
 
-                        <Badge
-                          variant="secondary"
-                          className="mt-1.5 rounded-full border-0 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              disabled
+                              onClick={(event) => event.stopPropagation()}
+                              aria-label="Decline request unavailable"
+                              title="Decline unavailable"
+                              className="h-9 w-9 shrink-0 rounded-full border-border/50 bg-muted/40 text-muted-foreground"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      icon={Users}
+                      title="No pending requests"
+                      description="You're all caught up. New friend requests will show up here."
+                    />
+                  )}
+                </TabsContent>
+
+                {/* ---------------- Sent requests ---------------- */}
+                <TabsContent value="sent" className="mt-0 w-full space-y-3">
+                  {sentRequests.length > 0 ? (
+                    <div className={GROUP_SURFACE}>
+                      {sentRequests.map((request, index) => (
+                        <div
+                          key={request.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => navigate(`/profile/${request.addressee.username}`)}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              navigate(`/profile/${request.addressee.username}`);
+                            }
+                          }}
+                          className={`flex cursor-pointer touch-manipulation select-none items-center gap-3 px-3.5 py-3 outline-none transition-colors duration-150 active:bg-muted/50 focus-visible:bg-muted/40 ${
+                            index !== sentRequests.length - 1
+                              ? 'border-b border-border/30'
+                              : ''
+                          }`}
                         >
-                          <Clock className="mr-1 h-3 w-3" />
-                          Waiting for you
-                        </Badge>
-                      </div>
+                          <PersonAvatar person={request.addressee} />
 
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Button
-                          onClick={() => acceptFriendRequest(request.id)}
-                          size="sm"
-                          className="h-9 rounded-full px-4 text-xs font-bold shadow-sm shadow-primary/25 transition-transform duration-150 active:scale-95 sm:h-10"
-                        >
-                          <Check className="mr-1 h-3.5 w-3.5" />
-                          Accept
-                        </Button>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="flex items-center truncate text-[15px] font-bold leading-tight text-foreground">
+                              <span className="truncate">
+                                {request.addressee.name}
+                              </span>
+                              {(request.addressee as any)?.is_verified && (
+                                <VerifiedBadge size={14} className="ml-1 shrink-0" />
+                              )}
+                            </h3>
 
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          disabled
-                          aria-label="Decline request unavailable"
-                          title="Decline unavailable"
-                          className="h-9 w-9 shrink-0 rounded-full border-border/50 bg-muted/40 text-muted-foreground sm:h-10 sm:w-10"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  icon={Users}
-                  title="No pending requests"
-                  description="You're all caught up. New friend requests will show up here."
-                />
-              )}
-            </TabsContent>
+                            <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                              @{request.addressee.username}
+                            </p>
+                          </div>
 
-            {/* ---------------- Sent requests ---------------- */}
-            <TabsContent value="sent" className="mt-0 w-full space-y-3">
-              <div className="flex select-none items-center gap-2 px-0.5">
-                <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
-                  Sent requests
-                </h2>
-
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-muted-foreground">
-                  {sentRequests.length}
-                </span>
-              </div>
-
-              {sentRequests.length > 0 ? (
-                <div className="space-y-2">
-                  {sentRequests.map((request, index) => (
-                    <article
-                      key={request.id}
-                      style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-                      className={`wiz-rise flex min-w-0 select-none items-center gap-3 p-3 ${GLASS_CARD}`}
-                    >
-                      <Link
-                        to={`/profile/${request.addressee.username}`}
-                        className="shrink-0 transition-opacity duration-150 active:opacity-60"
-                        aria-label={`View ${request.addressee.name}'s profile`}
-                      >
-                        <FriendAvatar person={request.addressee} />
-                      </Link>
-
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          to={`/profile/${request.addressee.username}`}
-                          className="block transition-opacity duration-150 active:opacity-60"
-                        >
-                          <h3 className="flex items-center truncate text-[15px] font-bold leading-tight text-foreground">
-                            <span className="truncate">
-                              {request.addressee.name}
-                            </span>
-                            {(request.addressee as any)?.is_verified && (
-                              <VerifiedBadge size={14} className="ml-1 shrink-0" />
-                            )}
-                          </h3>
-
-                          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                            @{request.addressee.username}
-                          </p>
-                        </Link>
-                      </div>
-
-                      <Badge
-                        variant="secondary"
-                        className="shrink-0 rounded-full border-0 bg-muted px-2.5 py-1 text-[10px] font-bold text-muted-foreground"
-                      >
-                        <Clock className="mr-1 h-3 w-3" />
-                        Pending
-                      </Badge>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  icon={UserRoundPlus}
-                  title="No sent requests"
-                  description="When you send a friend request, you'll be able to track it here."
-                />
-              )}
-            </TabsContent>
+                          <Badge
+                            variant="secondary"
+                            className="shrink-0 rounded-full border-0 bg-muted px-2.5 py-1 text-[10px] font-bold text-muted-foreground"
+                          >
+                            <Clock className="mr-1 h-3 w-3" />
+                            Pending
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      icon={UserRoundPlus}
+                      title="No sent requests"
+                      description="When you send a friend request, you'll be able to track it here."
+                    />
+                  )}
+                </TabsContent>
+              </>
+            )}
           </div>
         </Tabs>
       </main>
+
+      {/* ---------------- Native action sheet ---------------- */}
+      {actionSheet && (
+        <div
+          className="wiz-scrim fixed inset-0 z-50 flex items-end justify-center bg-black/45"
+          onClick={() => setActionSheet(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Actions for ${actionSheet.friendUser.name}`}
+        >
+          <div
+            className="wiz-sheet w-full max-w-2xl rounded-t-[28px] bg-card px-4 pt-2.5 ring-1 ring-inset ring-border/40"
+            style={{
+              paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" />
+
+            <div className="mb-3 flex items-center gap-3 px-1">
+              <PersonAvatar person={actionSheet.friendUser} size={44} />
+
+              <div className="min-w-0 flex-1">
+                <h3 className="flex items-center truncate text-[15px] font-bold text-foreground">
+                  <span className="truncate">{actionSheet.friendUser.name}</span>
+                  {(actionSheet.friendUser as any)?.is_verified && (
+                    <VerifiedBadge size={14} className="ml-1 shrink-0" />
+                  )}
+                </h3>
+                <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                  @{actionSheet.friendUser.username}
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl bg-muted/50 ring-1 ring-inset ring-border/30">
+              <button
+                type="button"
+                onClick={() => {
+                  const person = actionSheet.friendUser;
+                  setActionSheet(null);
+                  openChat(person);
+                }}
+                className="flex w-full touch-manipulation select-none items-center gap-3 border-b border-border/30 px-4 py-3.5 text-left transition-colors duration-150 active:bg-muted/70"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <MessageSquareText className="h-4 w-4" />
+                </span>
+                <span className="flex-1 text-[14px] font-semibold text-foreground">
+                  Message
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleFollowToggle(actionSheet.friendUser.id, sheetFollowing);
+                  setActionSheet(null);
+                }}
+                className="flex w-full touch-manipulation select-none items-center gap-3 border-b border-border/30 px-4 py-3.5 text-left transition-colors duration-150 active:bg-muted/70"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  {sheetFollowing ? (
+                    <UserCheck className="h-4 w-4" />
+                  ) : (
+                    <UserPlus className="h-4 w-4" />
+                  )}
+                </span>
+                <span className="flex-1 text-[14px] font-semibold text-foreground">
+                  {sheetFollowing ? 'Unfollow' : 'Follow'}
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const username = actionSheet.friendUser.username;
+                  setActionSheet(null);
+                  navigate(`/profile/${username}`);
+                }}
+                className="flex w-full touch-manipulation select-none items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 active:bg-muted/70"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <UserRound className="h-4 w-4" />
+                </span>
+                <span className="flex-1 text-[14px] font-semibold text-foreground">
+                  View profile
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmRemove({
+                  friendId: actionSheet.friendId,
+                  friendUser: actionSheet.friendUser,
+                });
+                setActionSheet(null);
+              }}
+              className="mt-2.5 flex w-full touch-manipulation select-none items-center gap-3 rounded-2xl bg-destructive/10 px-4 py-3.5 text-left ring-1 ring-inset ring-destructive/15 transition-colors duration-150 active:bg-destructive/15"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                <UserMinus className="h-4 w-4" />
+              </span>
+              <span className="flex-1 text-[14px] font-semibold text-destructive">
+                Remove friend
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActionSheet(null)}
+              className="mt-2.5 w-full touch-manipulation select-none rounded-2xl bg-muted/70 py-3.5 text-[14px] font-bold text-foreground transition-transform duration-150 active:scale-[0.98]"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <ConfirmationDialog
         open={!!confirmRemove}
