@@ -333,7 +333,6 @@ const Topics = () => {
   return (
     <Layout>
       <main className="relative isolate min-h-full w-full overflow-x-hidden pb-28">
-        {/* Ambient background */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl sm:h-96 sm:w-96"
@@ -346,7 +345,6 @@ const Topics = () => {
 
         <div className="mx-auto w-full max-w-none space-y-6 px-3 pb-8 pt-3 sm:space-y-8 sm:px-5 sm:pt-5 lg:px-8">
           <div className="mx-auto w-full max-w-7xl space-y-6 sm:space-y-8">
-            {/* Native page header */}
             <header className="relative overflow-hidden rounded-[1.8rem] border border-border/60 bg-card/85 p-5 shadow-sm backdrop-blur-2xl sm:rounded-[2.2rem] sm:p-7 lg:p-9">
               <div
                 aria-hidden="true"
@@ -415,7 +413,6 @@ const Topics = () => {
               </div>
             </header>
 
-            {/* Section heading */}
             <section aria-labelledby="hot-topics-title">
               <div className="mb-4 flex items-center justify-between gap-3 px-1 sm:mb-5">
                 <div className="flex min-w-0 items-center gap-3">
@@ -441,7 +438,7 @@ const Topics = () => {
                   variant="ghost"
                   size="icon"
                   onClick={() => loadRooms(false)}
-                  disabled={loading || refreshing}
+                  disabled={loading}
                   aria-label="Refresh topic rooms"
                   className="h-10 w-10 shrink-0 rounded-2xl bg-muted/70 text-foreground hover:bg-muted"
                 >
