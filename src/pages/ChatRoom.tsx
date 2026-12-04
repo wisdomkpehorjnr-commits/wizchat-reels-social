@@ -85,10 +85,13 @@ const ChatRoom = () => {
   if (loading) {
     return (
       <Layout>
-        <div className="flex min-h-[calc(100dvh-4rem)] w-full items-center justify-center px-4">
-          <p className="text-sm font-medium text-muted-foreground">
-            Loading chat...
-          </p>
+        <div className="flex min-h-[calc(100dvh-8rem)] w-full items-center justify-center px-4 md:min-h-[calc(100dvh-4rem)]">
+          <div className="text-center">
+            <div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary" />
+            <p className="text-sm font-medium text-muted-foreground">
+              Loading chat...
+            </p>
+          </div>
         </div>
       </Layout>
     );
@@ -97,32 +100,42 @@ const ChatRoom = () => {
   if (!chat) {
     return (
       <Layout>
-        <div className="flex min-h-[calc(100dvh-4rem)] w-full flex-col items-center justify-center gap-3 px-4 text-center">
+        <div className="flex min-h-[calc(100dvh-8rem)] w-full flex-col items-center justify-center gap-3 px-4 text-center md:min-h-[calc(100dvh-4rem)]">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
             <Users className="h-7 w-7 text-muted-foreground" />
           </div>
-          <p className="font-semibold text-foreground">Chat not found</p>
+
+          <h2 className="text-lg font-bold text-foreground">
+            Chat not found
+          </h2>
+
           <p className="text-sm text-muted-foreground">
             This conversation could not be loaded.
           </p>
+
           <Link to="/chat">
-            <Button className="rounded-full px-6">Back to chats</Button>
+            <Button className="mt-2 rounded-full px-6">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to chats
+            </Button>
           </Link>
         </div>
       </Layout>
     );
   }
 
+  const chatTitle = chat.isGroup
+    ? chat.name
+    : chat.participants.find(p => p.id !== 'current-user')?.name;
+
   const otherParticipant = chat.participants.find(
     p => p.id !== 'current-user'
   );
 
-  const chatTitle = chat.isGroup ? chat.name : otherParticipant?.name;
-
   return (
     <Layout>
-      <section className="flex h-[calc(100dvh-4rem)] min-h-[32rem] w-full flex-col overflow-hidden bg-background">
-        <header className="z-10 flex w-full shrink-0 items-center gap-3 border-b border-border/70 bg-background/95 px-3 py-3 backdrop-blur sm:px-5 md:px-7">
+      <main className="flex h-[calc(100dvh-8rem)] min-h-[28rem] w-full flex-col overflow-hidden bg-background md:h-[calc(100dvh-4rem)]">
+        <header className="flex w-full shrink-0 items-center gap-3 border-b border-border/70 bg-background/95 px-3 py-3 backdrop-blur-xl sm:px-5 md:px-8">
           <Link to="/chat" aria-label="Back to chats">
             <Button
               variant="ghost"
@@ -149,8 +162,9 @@ const ChatRoom = () => {
 
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-base font-bold text-foreground sm:text-lg">
-                {chatTitle || 'Conversation'}
+                {chatTitle}
               </h2>
+
               {chat.isGroup && (
                 <p className="text-xs font-medium text-muted-foreground">
                   {chat.participants.length} participants
@@ -160,17 +174,19 @@ const ChatRoom = () => {
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 md:px-8 lg:px-12">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 md:px-8">
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
               {messages.length === 0 && (
-                <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+                <div className="flex flex-col items-center justify-center py-16 text-center">
                   <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
                     <Send className="h-6 w-6 text-primary" />
                   </div>
+
                   <p className="font-semibold text-foreground">
                     Start the conversation
                   </p>
+
                   <p className="mt-1 text-sm text-muted-foreground">
                     Send a message to get things going.
                   </p>
@@ -195,7 +211,7 @@ const ChatRoom = () => {
                       {!isOwn && (
                         <Avatar className="mb-1 h-7 w-7 shrink-0">
                           <AvatarImage src={message.user.photoURL} />
-                          <AvatarFallback className="text-[10px]">
+                          <AvatarFallback className="text-xs">
                             {message.user.name.charAt(0)}
                           </AvatarFallback>
                         </Avatar>
@@ -214,14 +230,14 @@ const ChatRoom = () => {
                           </p>
                         )}
 
-                        <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed sm:text-[15px]">
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed sm:text-[15px]">
                           {message.content}
                         </p>
 
                         <p
                           className={`mt-1.5 text-right text-[10px] font-medium ${
                             isOwn
-                              ? 'text-primary-foreground/75'
+                              ? 'text-primary-foreground/70'
                               : 'text-muted-foreground'
                           }`}
                         >
@@ -237,7 +253,7 @@ const ChatRoom = () => {
             </div>
           </div>
 
-          <footer className="w-full shrink-0 border-t border-border/70 bg-background/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5 md:px-8">
+          <footer className="w-full shrink-0 border-t border-border/70 bg-background/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-5 md:px-8">
             <form
               className="mx-auto flex w-full max-w-5xl items-center gap-2"
               onSubmit={e => {
@@ -248,23 +264,23 @@ const ChatRoom = () => {
               <Input
                 value={newMessage}
                 onChange={e => setNewMessage(e.target.value)}
-                placeholder="Write a message..."
-                className="h-12 min-w-0 flex-1 rounded-full border-border/70 bg-muted/50 px-5 text-sm focus-visible:ring-primary"
+                placeholder="Type a message..."
+                className="h-12 min-w-0 flex-1 rounded-full border-border/70 bg-muted/50 px-5 text-sm"
               />
 
               <Button
                 type="submit"
                 disabled={!newMessage.trim()}
                 size="icon"
-                className="h-12 w-12 shrink-0 rounded-full shadow-sm"
+                className="h-12 w-12 shrink-0 rounded-full"
                 aria-label="Send message"
               >
                 <Send className="h-5 w-5" />
               </Button>
             </form>
           </footer>
-        </div>
-      </section>
+        </section>
+      </main>
     </Layout>
   );
 };
