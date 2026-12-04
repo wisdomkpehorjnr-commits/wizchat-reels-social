@@ -13,13 +13,13 @@ const STORE_NAME = 'videos';
 const PREVIEW_STORE_NAME = 'previews';
 
 const MIN_RATIO = 9 / 16;
-const MAX_VIDEO_HEIGHT = '70vh';
 
 const PLAY_AT = 0.5;
 const STOP_BELOW = 0.2;
 const SWITCH_MARGIN = 0.15;
 
 type Candidate = {
+  element: HTMLElement;
   coverage: number;
   centerDistance: number;
   play: () => void;
@@ -28,6 +28,63 @@ type Candidate = {
 
 const candidates = new Map<object, Candidate>();
 let currentWinner: object | null = null;
+let playbackFrame = 0;
+let playbackTrackerCount = 0;
+
+// Track every feed video during real scrolling, not only when IntersectionObserver
+// happens to cross one of its thresholds.
+function refreshPlaybackCandidates() {
+  if (playbackFrame) return;
+
+  playbackFrame = window.requestAnimationFrame(() => {
+    playbackFrame = 0;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+
+    for (const candidate of candidates.values()) {
+      const rect = candidate.element.getBoundingClientRect();
+      const visibleTop = Math.max(0, rect.top);
+      const visibleBottom = Math.min(viewportHeight, rect.bottom);
+      const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+      const availableHeight = Math.max(1, Math.min(rect.height, viewportHeight));
+      const middle = rect.top + rect.height / 2;
+
+      candidate.coverage = visibleHeight / availableHeight;
+      candidate.centerDistance = Math.abs(middle - viewportHeight / 2) / viewportHeight;
+    }
+
+    arbitratePlayback();
+  });
+}
+
+function attachPlaybackTracker() {
+  playbackTrackerCount += 1;
+
+  if (playbackTrackerCount === 1) {
+    window.addEventListener('scroll', refreshPlaybackCandidates, { passive: true, capture: true });
+    window.addEventListener('resize', refreshPlaybackCandidates, { passive: true });
+    window.addEventListener('orientationchange', refreshPlaybackCandidates, { passive: true });
+    window.visualViewport?.addEventListener('scroll', refreshPlaybackCandidates, { passive: true });
+    window.visualViewport?.addEventListener('resize', refreshPlaybackCandidates, { passive: true });
+  }
+
+  refreshPlaybackCandidates();
+
+  return () => {
+    playbackTrackerCount = Math.max(0, playbackTrackerCount - 1);
+    if (playbackTrackerCount === 0) {
+      window.removeEventListener('scroll', refreshPlaybackCandidates, true);
+      window.removeEventListener('resize', refreshPlaybackCandidates);
+      window.removeEventListener('orientationchange', refreshPlaybackCandidates);
+      window.visualViewport?.removeEventListener('scroll', refreshPlaybackCandidates);
+      window.visualViewport?.removeEventListener('resize', refreshPlaybackCandidates);
+
+      if (playbackFrame) {
+        window.cancelAnimationFrame(playbackFrame);
+        playbackFrame = 0;
+      }
+    }
+  };
+}
 
 const videoDimensions = new Map<string, Dimensions>();
 const dimensionProbes = new Map<string, Promise<Dimensions | null>>();
@@ -51,8 +108,8 @@ function arbitratePlayback() {
     if (candidate.coverage < (isWinner ? STOP_BELOW : PLAY_AT)) continue;
 
     const score =
-      candidate.coverage * 2 -
-      candidate.centerDistance +
+      candidate.coverage * 1.5 -
+      candidate.centerDistance * 1.25 +
       (isWinner ? SWITCH_MARGIN : 0);
 
     if (score > bestScore) {
@@ -207,6 +264,7 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
       video.pause();
       video.removeAttribute('src');
       video.load();
+
       if (objectUrl) URL.revokeObjectURL(objectUrl);
 
       resolve(result);
@@ -221,10 +279,12 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
       try {
         const canvas = document.createElement('canvas');
         const scale = Math.min(1, 640 / video.videoWidth, 640 / video.videoHeight);
+
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
 
         const context = canvas.getContext('2d');
+
         if (!context) {
           finish(null);
           return;
@@ -252,7 +312,6 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
     }
 
     video.onloadedmetadata = () => {
-      // Try to seek to 0.1s for a representative frame, or 0 if too short
       const targetTime = video.duration > 0.2 ? 0.1 : 0;
       video.currentTime = targetTime;
     };
@@ -263,13 +322,16 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
 }
 
 // Get or create a preview for the video URL
-async function getVideoPreview(videoUrl: string, cachedBlob?: Blob | null): Promise<string | null> {
-  // Memory first, then persistent storage so the preview remains available offline.
+async function getVideoPreview(
+  videoUrl: string,
+  cachedBlob?: Blob | null
+): Promise<string | null> {
   const memoryCached = previewCache.get(videoUrl);
   if (memoryCached) return memoryCached;
 
   try {
     const storedPreview = await getCachedPreview(videoUrl);
+
     if (storedPreview) {
       previewCache.set(videoUrl, storedPreview);
       return storedPreview;
@@ -283,10 +345,6 @@ async function getVideoPreview(videoUrl: string, cachedBlob?: Blob | null): Prom
   if (cachedBlob) {
     preview = await generatePreviewFrame(cachedBlob);
   } else if (navigator.onLine) {
-    // A tiny byte-range response often cannot be decoded because MP4 metadata
-    // may be stored near the end of the file. Try it first, then let the browser
-    // seek the remote video directly for its first frame. This does not save the
-    // full video into the watched-video cache.
     try {
       const response = await fetch(videoUrl, {
         headers: { Range: 'bytes=0-262143' },
@@ -294,12 +352,12 @@ async function getVideoPreview(videoUrl: string, cachedBlob?: Blob | null): Prom
 
       if (response.status === 206) {
         const blob = await response.blob();
+
         if (blob.size > 0) {
           preview = await generatePreviewFrame(blob);
         }
       } else {
-        // Some servers ignore Range and return the entire video (HTTP 200).
-        // Do not consume that response just to make a thumbnail.
+        // Do not consume a full video response just to create a thumbnail.
         await response.body?.cancel();
       }
     } catch {
@@ -313,6 +371,7 @@ async function getVideoPreview(videoUrl: string, cachedBlob?: Blob | null): Prom
 
   if (preview) {
     previewCache.set(videoUrl, preview);
+
     try {
       await saveCachedPreview(videoUrl, preview);
     } catch {
@@ -388,7 +447,6 @@ export default function AutoPlayVideo({
   const [hasStarted, setHasStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(globalMuted);
 
-  // Initialize preview from cache or generate immediately
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => {
     if (posterUrl && !posterUrl.includes('#t=')) return posterUrl;
     return previewCache.get(videoUrl) || null;
@@ -414,29 +472,30 @@ export default function AutoPlayVideo({
     };
   }, []);
 
-  // Generate or load preview immediately on mount
+  // Load previews shortly before posts enter the screen.
   useEffect(() => {
     let cancelled = false;
+    const container = containerRef.current;
+    const actualPoster = posterUrl && !posterUrl.includes('#t=') ? posterUrl : null;
+
+    if (actualPoster) {
+      setPreviewUrl(actualPoster);
+      return;
+    }
 
     const loadPreview = async () => {
-      // If we have a valid poster URL, use it
-      const actualPoster = posterUrl && !posterUrl.includes('#t=') ? posterUrl : null;
-      if (actualPoster) {
-        setPreviewUrl(actualPoster);
-        return;
-      }
-
-      // Check memory cache
       const cached = previewCache.get(videoUrl);
+
       if (cached) {
-        setPreviewUrl(cached);
+        if (!cancelled) setPreviewUrl(cached);
         return;
       }
 
-      // Load a previously generated preview without needing the video itself.
       try {
         const storedPreview = await getCachedPreview(videoUrl);
+
         if (cancelled) return;
+
         if (storedPreview) {
           previewCache.set(videoUrl, storedPreview);
           setPreviewUrl(storedPreview);
@@ -446,45 +505,70 @@ export default function AutoPlayVideo({
         // Continue to the watched-video cache / online preview path.
       }
 
-      // Check if we have the video cached in IndexedDB for offline preview
       try {
         const cachedBlob = await getCachedVideo(videoUrl);
+
+        if (cancelled) return;
+
         if (cachedBlob) {
           hasDownloadedRef.current = true;
           const preview = await getVideoPreview(videoUrl, cachedBlob);
+
           if (!cancelled && preview) {
             setPreviewUrl(preview);
           }
+
           return;
         }
       } catch {
-        // Ignore IndexedDB errors
+        // Ignore IndexedDB errors and try the online preview path.
       }
 
-      // Generate from network (online only)
       if (navigator.onLine) {
         const preview = await getVideoPreview(videoUrl);
+
         if (!cancelled && preview) {
           setPreviewUrl(preview);
         }
       }
     };
 
-    loadPreview();
+    if (!container || !('IntersectionObserver' in window)) {
+      void loadPreview();
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const previewObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          previewObserver.disconnect();
+          void loadPreview();
+        }
+      },
+      { rootMargin: '1000px 0px' }
+    );
+
+    previewObserver.observe(container);
 
     return () => {
       cancelled = true;
+      previewObserver.disconnect();
     };
   }, [videoUrl, posterUrl]);
 
-  // Capture current frame as preview when stopping
+  // Capture the current frame as a preview when stopping.
   const captureCurrentFrame = useCallback(() => {
     const video = videoRef.current;
+
     if (!video || !video.videoWidth || !video.videoHeight) return;
 
     try {
       const canvas = document.createElement('canvas');
       const scale = Math.min(1, 640 / video.videoWidth, 640 / video.videoHeight);
+
       canvas.width = Math.round(video.videoWidth * scale);
       canvas.height = Math.round(video.videoHeight * scale);
 
@@ -492,13 +576,14 @@ export default function AutoPlayVideo({
       if (!context) return;
 
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
       const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
 
       previewCache.set(videoUrl, dataUrl);
       setPreviewUrl(dataUrl);
       void saveCachedPreview(videoUrl, dataUrl).catch(() => {});
     } catch {
-      // Canvas capture failed (CORS), keep existing preview
+      // Canvas capture failed (CORS), keep existing preview.
     }
   }, [videoUrl]);
 
@@ -511,7 +596,6 @@ export default function AutoPlayVideo({
     const video = videoRef.current;
 
     if (video) {
-      // Capture the frame before stopping if we have a valid frame
       if (sourceReadyRef.current && video.currentTime > 0 && !video.paused) {
         captureCurrentFrame();
         resumeTimeRef.current = video.currentTime;
@@ -520,13 +604,15 @@ export default function AutoPlayVideo({
       video.pause();
       video.playbackRate = 1;
 
-      // Don't remove src if we want to keep the frame
-      // Just pause and keep the source for instant resume
       if (video.getAttribute('src') && video.currentTime === 0) {
-        // Only clear if at beginning (fresh video)
         video.removeAttribute('src');
         video.load();
         sourceReadyRef.current = false;
+
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
+          objectUrlRef.current = null;
+        }
       }
     }
 
@@ -553,7 +639,6 @@ export default function AutoPlayVideo({
       let createdObjectUrl: string | null = null;
 
       try {
-        // First check whether this video has already been saved.
         let cached = await getCachedVideo(videoUrl);
 
         if (token !== tokenRef.current || !visibleRef.current || document.hidden) {
@@ -588,7 +673,6 @@ export default function AutoPlayVideo({
             cached = downloadedBlob;
             hasDownloadedRef.current = true;
 
-            // Save a successful download for future views and offline playback.
             try {
               await saveCachedVideo(videoUrl, downloadedBlob);
             } catch (cacheError) {
@@ -618,7 +702,6 @@ export default function AutoPlayVideo({
           return;
         }
 
-        // If saving is unavailable, try normal network playback.
         console.warn('Using direct video streaming:', error);
         source = videoUrl;
       }
@@ -636,24 +719,44 @@ export default function AutoPlayVideo({
 
     try {
       await video.play();
+
+      // Prevent a pending play() promise from restarting a video after scrolling away.
+      if (token !== tokenRef.current || !visibleRef.current || document.hidden) {
+        video.pause();
+      }
     } catch (error) {
       console.info('Automatic video playback did not start:', error);
     }
   }, [videoUrl]);
 
-  // Reset when video URL changes
+  // Reset safely when the video URL changes.
   useEffect(() => {
     setDimensions(videoDimensions.get(videoUrl) || null);
     setHasError(false);
+    setHasStarted(false);
     resumeTimeRef.current = 0;
     hasDownloadedRef.current = false;
+    sourceReadyRef.current = false;
+
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+
+    const video = videoRef.current;
+
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
 
     if (progressRef.current) {
       progressRef.current.style.width = '0%';
     }
   }, [videoUrl]);
 
-  // Probe dimensions
+  // Probe dimensions before the video reaches the screen.
   useEffect(() => {
     if (dimensions) return;
 
@@ -726,7 +829,8 @@ export default function AutoPlayVideo({
     }
   }, [videoUrl]);
 
-  // Intersection Observer for autoplay
+  // Scroll-aware autoplay: only the most visible video near the viewport centre
+  // plays. It pauses when it scrolls out, and the next eligible video takes over.
   useEffect(() => {
     mountedRef.current = true;
 
@@ -734,17 +838,7 @@ export default function AutoPlayVideo({
     if (!container) return;
 
     const key = keyRef.current;
-
-    if (!('IntersectionObserver' in window)) {
-      visibleRef.current = true;
-      void startPlayback();
-
-      return () => {
-        mountedRef.current = false;
-        visibleRef.current = false;
-        stopPlayback();
-      };
-    }
+    const detachPlaybackTracker = attachPlaybackTracker();
 
     const play = () => {
       visibleRef.current = true;
@@ -756,58 +850,51 @@ export default function AutoPlayVideo({
       stopPlayback();
     };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[entries.length - 1];
-        if (!entry) return;
+    candidates.set(key, {
+      element: container,
+      coverage: 0,
+      centerDistance: 1,
+      play,
+      stop,
+    });
 
-        const viewportHeight = entry.rootBounds?.height || window.innerHeight;
+    const observer = 'IntersectionObserver' in window
+      ? new IntersectionObserver(() => refreshPlaybackCandidates(), {
+          threshold: [0, 0.2, 0.5, 0.75, 1],
+        })
+      : null;
 
-        const availableHeight = Math.max(
-          1,
-          Math.min(entry.boundingClientRect.height, viewportHeight)
-        );
-
-        const cardMiddle =
-          entry.boundingClientRect.top +
-          entry.boundingClientRect.height / 2;
-
-        candidates.set(key, {
-          coverage: entry.isIntersecting
-            ? entry.intersectionRect.height / availableHeight
-            : 0,
-          centerDistance:
-            Math.abs(cardMiddle - viewportHeight / 2) / viewportHeight,
-          play,
-          stop,
-        });
-
-        arbitratePlayback();
-      },
-      {
-        threshold: Array.from({ length: 21 }, (_, index) => index / 20),
-      }
-    );
-
-    observer.observe(container);
+    observer?.observe(container);
+    refreshPlaybackCandidates();
 
     return () => {
       mountedRef.current = false;
-      observer.disconnect();
-
+      observer?.disconnect();
       candidates.delete(key);
 
       if (currentWinner === key) {
         currentWinner = null;
       }
 
-      visibleRef.current = false;
-      stopPlayback();
-      arbitratePlayback();
+      stop();
+      detachPlaybackTracker();
+      refreshPlaybackCandidates();
     };
   }, [startPlayback, stopPlayback]);
 
-  // Handle visibility change
+  // Release downloads and temporary object URLs when the component is removed.
+  useEffect(() => {
+    return () => {
+      downloadAbortRef.current?.abort();
+
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  // Pause videos while the app is hidden.
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -840,32 +927,38 @@ export default function AutoPlayVideo({
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden bg-black"
+      className="relative block w-full min-w-0 self-stretch overflow-hidden bg-black"
       style={{
+        width: '100%',
         aspectRatio: String(displayRatio),
-        maxHeight: MAX_VIDEO_HEIGHT,
+        height: 'auto',
+        maxHeight: 'none',
       }}
     >
-      {/* Always-visible video preview (poster or captured frame) */}
+      {/* Always-visible video preview */}
       {previewUrl && (
         <img
           src={previewUrl}
           alt="Video preview"
-          loading="lazy"
+          loading="eager"
           decoding="async"
           className="absolute inset-0 z-[1] h-full w-full object-cover object-center"
-          style={{ opacity: hasStarted ? 0 : 1 }}
+          style={{
+            width: '100%',
+            height: '100%',
+            opacity: hasStarted ? 0 : 1,
+          }}
         />
       )}
 
       {/* Loading spinner */}
       {isLoading && !hasError && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/30 border-t-white drop-shadow-lg" />
         </div>
       )}
 
-      {/* Video element */}
+      {/* Video fills the entire media area */}
       <video
         ref={videoRef}
         muted={isMuted}
@@ -886,6 +979,8 @@ export default function AutoPlayVideo({
           hasError ? 'hidden' : ''
         }`}
         style={{
+          width: '100%',
+          height: '100%',
           objectFit: 'cover',
           objectPosition: 'center',
         }}
