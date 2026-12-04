@@ -1,5 +1,6 @@
 import VerifiedBadge from '@/components/VerifiedBadge';
 import {
+  memo,
   useMemo,
   useState,
   useEffect,
@@ -73,13 +74,23 @@ const saveFriendsToCache = (friends: Friend[]) => {
   } catch {}
 };
 
-/* ---------------- Glass language (semantic tokens only) ---------------- */
+/* ------------------------------------------------------------------ */
+/* Surfaces.                                                           */
+/* SURFACE = cheap translucent tint + hairline border (used on every   */
+/*           card/row — no per-card backdrop blur, which was the main  */
+/*           source of scroll jank).                                   */
+/* GLASS   = real frosted blur, reserved for the few large chrome      */
+/*           surfaces (bar, sidebar, sheet) where it reads as glass.   */
+/* All shadows are grey/primary tinted — no black anywhere.            */
+/* ------------------------------------------------------------------ */
 
-const GLASS =
-  'bg-card/45 backdrop-blur-xl ring-1 ring-inset ring-border/30';
+const SURFACE = 'border border-border/40 bg-card/70';
+const GLASS = 'border border-border/40 bg-card/55 backdrop-blur-xl';
 const GLASS_STRONG =
-  'bg-background/55 backdrop-blur-2xl ring-1 ring-inset ring-border/30';
-const PANEL = `overflow-hidden rounded-[26px] ${GLASS} shadow-lg shadow-black/[0.04] dark:shadow-black/30`;
+  'border border-border/40 bg-background/60 backdrop-blur-2xl';
+
+const PANEL = `overflow-hidden rounded-[26px] ${SURFACE} shadow-sm shadow-muted-foreground/[0.06]`;
+const CARD = `rounded-[26px] ${SURFACE} shadow-sm shadow-muted-foreground/[0.06]`;
 
 type FriendsTab = 'friends' | 'pending' | 'sent';
 type SortKey = 'recent' | 'name' | 'following';
@@ -120,9 +131,9 @@ const tick = () => {
   } catch {}
 };
 
-/* ---------------- Small pieces ---------------- */
+/* ---------------- Small pieces (module scope = no remounts) ---------------- */
 
-const PersonAvatar = ({
+const PersonAvatar = memo(function PersonAvatar({
   person,
   size = 'md',
   stacked = false,
@@ -130,7 +141,7 @@ const PersonAvatar = ({
   person: User;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   stacked?: boolean;
-}) => {
+}) {
   const dim =
     size === 'lg'
       ? 'h-[60px] w-[60px]'
@@ -152,11 +163,11 @@ const PersonAvatar = ({
       </AvatarFallback>
     </Avatar>
   );
-};
+});
 
 const NameLine = ({ person, large }: { person: User; large?: boolean }) => (
   <h3
-    className={`flex items-center font-semibold leading-tight text-foreground ${
+    className={`flex items-center font-semibold leading-tight text-muted-foreground ${
       large ? 'text-[16px]' : 'text-[15.5px]'
     }`}
   >
@@ -168,7 +179,7 @@ const NameLine = ({ person, large }: { person: User; large?: boolean }) => (
 );
 
 const FollowingChip = () => (
-  <span className="flex h-6 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 text-[10.5px] font-bold text-primary ring-1 ring-inset ring-primary/15">
+  <span className="flex h-6 shrink-0 items-center gap-1 rounded-full border border-primary/15 bg-primary/10 px-2 text-[10.5px] font-bold text-primary">
     <UserCheck className="h-3 w-3" />
     Following
   </span>
@@ -184,15 +195,15 @@ const EmptyState = ({
   description: string;
 }) => (
   <div
-    className={`wiz-rise flex min-h-[280px] flex-col items-center justify-center rounded-[26px] px-6 py-14 text-center ${GLASS}`}
+    className={`wiz-rise flex min-h-[280px] flex-col items-center justify-center rounded-[26px] px-6 py-14 text-center ${SURFACE}`}
   >
-    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 ring-1 ring-inset ring-primary/15">
+    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-primary/15 bg-primary/10">
       <Icon className="h-7 w-7 text-primary" strokeWidth={1.8} />
     </div>
-    <h3 className="text-[17px] font-extrabold tracking-tight text-foreground">
+    <h3 className="text-[17px] font-extrabold tracking-tight text-muted-foreground">
       {title}
     </h3>
-    <p className="mt-1.5 max-w-[18rem] text-[13.5px] leading-relaxed text-muted-foreground">
+    <p className="mt-1.5 max-w-[18rem] text-[13.5px] leading-relaxed text-muted-foreground/70">
       {description}
     </p>
   </div>
@@ -203,8 +214,8 @@ const ListSkeleton = ({ rows = 5 }: { rows?: number }) => (
     {Array.from({ length: rows }).map((_, index) => (
       <div
         key={index}
-        className="wiz-rise flex items-center gap-3 border-b border-border/20 px-4 py-3.5 last:border-b-0"
-        style={{ animationDelay: `${index * 55}ms` }}
+        className="wiz-rise flex items-center gap-3 border-b border-border/25 px-4 py-3.5 last:border-b-0"
+        style={{ animationDelay: `${index * 45}ms` }}
       >
         <Skeleton className="h-[50px] w-[50px] shrink-0 rounded-full" />
         <div className="min-w-0 flex-1 space-y-2">
@@ -223,8 +234,8 @@ const GridSkeleton = () => (
     {Array.from({ length: 8 }).map((_, index) => (
       <div
         key={index}
-        className={`wiz-rise rounded-[26px] p-4 ${GLASS}`}
-        style={{ animationDelay: `${index * 45}ms` }}
+        className={`wiz-rise p-4 ${CARD}`}
+        style={{ animationDelay: `${index * 40}ms` }}
       >
         <Skeleton className="h-[60px] w-[60px] rounded-full" />
         <Skeleton className="mt-3 h-3.5 w-2/3 rounded-full" />
@@ -245,22 +256,22 @@ const SortSelect = ({
   full?: boolean;
 }) => (
   <div
-    className={`relative flex h-9 shrink-0 items-center rounded-full ${GLASS} ${
+    className={`relative flex h-9 shrink-0 items-center rounded-full ${SURFACE} ${
       full ? 'w-full' : ''
     }`}
   >
-    <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
+    <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground/70" />
     <select
       value={value}
       onChange={(event) => onChange(event.target.value as SortKey)}
       aria-label="Sort friends"
-      className="h-full w-full appearance-none rounded-full bg-transparent pl-8 pr-8 text-[12.5px] font-bold text-foreground outline-none [&>option]:bg-card [&>option]:text-foreground"
+      className="h-full w-full appearance-none rounded-full bg-transparent pl-8 pr-8 text-[12.5px] font-bold text-muted-foreground outline-none [&>option]:bg-card [&>option]:text-muted-foreground"
     >
       <option value="recent">Recent</option>
       <option value="name">A–Z</option>
       <option value="following">Following</option>
     </select>
-    <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground" />
+    <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground/70" />
   </div>
 );
 
@@ -274,17 +285,16 @@ const ViewToggle = ({
   full?: boolean;
 }) => (
   <div
-    className={`relative flex h-9 shrink-0 items-center rounded-full p-1 ${GLASS} ${
+    className={`relative flex h-9 shrink-0 items-center rounded-full p-1 ${SURFACE} ${
       full ? 'w-full' : 'w-[86px]'
     }`}
   >
     <span
       aria-hidden
-      className="absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30 transition-transform duration-300"
+      className="wiz-pill absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30"
       style={{
         width: 'calc((100% - 8px) / 2)',
-        transform: `translateX(${value === 'grid' ? 100 : 0}%)`,
-        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        transform: `translate3d(${value === 'grid' ? 100 : 0}%, 0, 0)`,
       }}
     />
     {(['list', 'grid'] as ViewMode[]).map((mode) => {
@@ -301,7 +311,7 @@ const ViewToggle = ({
           aria-label={mode === 'list' ? 'List view' : 'Grid view'}
           aria-pressed={active}
           className={`relative z-10 flex h-full flex-1 touch-manipulation items-center justify-center rounded-full transition-colors duration-200 ${
-            active ? 'text-primary-foreground' : 'text-muted-foreground'
+            active ? 'text-primary-foreground' : 'text-muted-foreground/70'
           }`}
         >
           <Icon className="h-4 w-4" />
@@ -331,8 +341,8 @@ const FollowingFilter = ({
       full ? 'w-full' : ''
     } ${
       active
-        ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
-        : `${GLASS} text-muted-foreground`
+        ? 'border border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/30'
+        : `${SURFACE} text-muted-foreground`
     }`}
   >
     <UserCheck className="h-3.5 w-3.5" />
@@ -342,16 +352,177 @@ const FollowingFilter = ({
 
 const SectionLabel = ({ title, count }: { title: string; count?: number }) => (
   <div className="mb-2 flex select-none items-center gap-2 px-1.5">
-    <h2 className="text-[12.5px] font-bold uppercase tracking-[0.07em] text-muted-foreground">
+    <h2 className="text-[12.5px] font-bold uppercase tracking-[0.07em] text-muted-foreground/70">
       {title}
     </h2>
     {typeof count === 'number' && (
-      <span className="text-[12.5px] font-bold tabular-nums text-muted-foreground/60">
+      <span className="text-[12.5px] font-bold tabular-nums text-muted-foreground/50">
         {count}
       </span>
     )}
   </div>
 );
+
+/* ---------------- Row / card primitives ---------------- */
+
+const MessageButton = memo(function MessageButton({
+  person,
+  busy,
+  full,
+  onOpenChat,
+}: {
+  person: User;
+  busy: boolean;
+  full?: boolean;
+  onOpenChat: (person: User) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpenChat(person)}
+      disabled={busy}
+      aria-label={`Message ${person.name}`}
+      className={`wiz-tap flex h-10 touch-manipulation items-center justify-center gap-2 rounded-full bg-primary text-[13px] font-bold text-primary-foreground shadow-sm shadow-primary/25 disabled:opacity-60 ${
+        full ? 'w-full' : 'w-10'
+      }`}
+    >
+      {busy ? (
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+      ) : (
+        <>
+          <MessageSquareText className="h-[18px] w-[18px]" />
+          {full && <span>Message</span>}
+        </>
+      )}
+    </button>
+  );
+});
+
+const MoreButton = memo(function MoreButton({
+  friend,
+  person,
+  onMore,
+}: {
+  friend: Friend;
+  person: User;
+  onMore: (friend: Friend, person: User) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onMore(friend, person)}
+      aria-label={`More options for ${person.name}`}
+      className={`wiz-tap flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground/70 ${SURFACE}`}
+    >
+      <MoreHorizontal className="h-[18px] w-[18px]" />
+    </button>
+  );
+});
+
+type RowProps = {
+  friend: Friend;
+  person: User;
+  index: number;
+  isFollowing: boolean;
+  busy: boolean;
+  onOpenChat: (person: User) => void;
+  onMore: (friend: Friend, person: User) => void;
+};
+
+const FriendRow = memo(function FriendRow({
+  friend,
+  person,
+  index,
+  isFollowing,
+  busy,
+  onOpenChat,
+  onMore,
+}: RowProps) {
+  return (
+    <article
+      style={{ animationDelay: `${Math.min(index, 8) * 20}ms` }}
+      className="wiz-rise flex select-none items-center gap-3 border-b border-border/25 px-4 py-3 transition-colors duration-150 last:border-b-0 active:bg-muted/40"
+    >
+      <Link
+        to={`/profile/${person.username}`}
+        className="wiz-tap shrink-0 active:opacity-60"
+        aria-label={`View ${person.name}'s profile`}
+      >
+        <PersonAvatar person={person} />
+      </Link>
+
+      <Link
+        to={`/profile/${person.username}`}
+        className="wiz-tap min-w-0 flex-1 active:opacity-60"
+      >
+        <NameLine person={person} />
+        <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
+          @{person.username}
+        </p>
+      </Link>
+
+      <div className="hidden sm:block">{isFollowing && <FollowingChip />}</div>
+
+      <div className="flex shrink-0 items-center gap-1.5">
+        <MessageButton person={person} busy={busy} onOpenChat={onOpenChat} />
+        <MoreButton friend={friend} person={person} onMore={onMore} />
+      </div>
+    </article>
+  );
+});
+
+const FriendCard = memo(function FriendCard({
+  friend,
+  person,
+  index,
+  isFollowing,
+  busy,
+  onOpenChat,
+  onMore,
+}: RowProps) {
+  return (
+    <article
+      style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
+      className={`wiz-rise relative flex select-none flex-col p-4 ${CARD}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <Link
+          to={`/profile/${person.username}`}
+          className="wiz-tap active:opacity-60"
+          aria-label={`View ${person.name}'s profile`}
+        >
+          <PersonAvatar person={person} size="lg" />
+        </Link>
+        <MoreButton friend={friend} person={person} onMore={onMore} />
+      </div>
+
+      <Link
+        to={`/profile/${person.username}`}
+        className="wiz-tap mt-3 block active:opacity-60"
+      >
+        <NameLine person={person} large />
+        <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
+          @{person.username}
+        </p>
+      </Link>
+
+      <div className="mt-2.5 h-6">
+        {isFollowing ? (
+          <FollowingChip />
+        ) : (
+          <span className="flex h-6 w-fit items-center gap-1 rounded-full border border-border/40 bg-muted/70 px-2 text-[10.5px] font-bold text-muted-foreground/70">
+            <Users className="h-3 w-3" />
+            Friend
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3.5">
+        <MessageButton person={person} busy={busy} full onOpenChat={onOpenChat} />
+      </div>
+    </article>
+  );
+});
 
 /* ---------------- Page ---------------- */
 
@@ -429,6 +600,8 @@ const Friends = () => {
   const hasLoadedRef = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const letterRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const condensedRef = useRef(false);
+  const openingRef = useRef(false);
 
   useEffect(() => {
     if (tabCachedFriends) {
@@ -509,21 +682,54 @@ const Friends = () => {
     };
   }, []);
 
+  // Page-scoped scrollbar tint: added on mount, removed on unmount so no
+  // other page inherits it.
   useEffect(() => {
-    const handleScroll = (event: Event) => {
-      const target = event.target;
+    const root = document.documentElement;
+    root.classList.add('wiz-friends-root');
+    return () => root.classList.remove('wiz-friends-root');
+  }, []);
+
+  // rAF-throttled, threshold-guarded scroll reader. Ignores horizontal rails
+  // and never sets state unless the condensed flag actually flips.
+  useEffect(() => {
+    let frame = 0;
+    let lastTop = -1;
+
+    const measure = (target: EventTarget | null) => {
+      frame = 0;
       let top = 0;
+
       if (target instanceof HTMLElement) {
+        if (target.dataset.wizRail === 'x') return;
         if (target.scrollHeight <= target.clientHeight + 4) return;
         top = target.scrollTop;
       } else {
         top = window.scrollY || document.documentElement.scrollTop || 0;
       }
-      setCondensed(top > 18);
+
+      if (top === lastTop) return;
+      lastTop = top;
+
+      const next = top > 18;
+      if (next !== condensedRef.current) {
+        condensedRef.current = next;
+        setCondensed(next);
+      }
     };
 
-    document.addEventListener('scroll', handleScroll, { passive: true, capture: true });
-    return () => document.removeEventListener('scroll', handleScroll, true);
+    const onScroll = (event: Event) => {
+      if (frame) return;
+      const target = event.target;
+      frame = requestAnimationFrame(() => measure(target));
+    };
+
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+
+    return () => {
+      document.removeEventListener('scroll', onScroll, true);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {
@@ -736,41 +942,56 @@ const Friends = () => {
     setConfirmRemove(null);
   };
 
-  const openChat = async (friendUser: User) => {
-    if (!user?.id || openingChatId) return;
-    setOpeningChatId(friendUser.id);
+  // Stable identity so memoised rows never re-render on unrelated updates.
+  const openChat = useCallback(
+    async (friendUser: User) => {
+      if (!user?.id || openingRef.current) return;
+      openingRef.current = true;
+      setOpeningChatId(friendUser.id);
 
-    try {
-      const { data: chatId, error } = await supabase.rpc('get_or_create_direct_chat', {
-        p_other_user_id: friendUser.id,
-      });
-      if (error) throw error;
-
-      navigate('/chat');
-
-      setTimeout(() => {
-        window.dispatchEvent(
-          new CustomEvent('openChatWithUser', {
-            detail: { userId: friendUser.id, chatId },
-          })
+      try {
+        const { data: chatId, error } = await supabase.rpc(
+          'get_or_create_direct_chat',
+          { p_other_user_id: friendUser.id }
         );
-      }, 300);
-    } catch (error) {
-      console.error('Error opening chat:', error);
-      toast({
-        title: 'Error',
-        description: "Couldn't open the chat. Please try again.",
-        variant: 'destructive',
-      });
-    } finally {
-      setOpeningChatId(null);
-    }
-  };
+        if (error) throw error;
+
+        navigate('/chat');
+
+        setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('openChatWithUser', {
+              detail: { userId: friendUser.id, chatId },
+            })
+          );
+        }, 300);
+      } catch (error) {
+        console.error('Error opening chat:', error);
+        toast({
+          title: 'Error',
+          description: "Couldn't open the chat. Please try again.",
+          variant: 'destructive',
+        });
+      } finally {
+        openingRef.current = false;
+        setOpeningChatId(null);
+      }
+    },
+    [user?.id, navigate, toast]
+  );
+
+  const handleMore = useCallback((friend: Friend, person: User) => {
+    tick();
+    setSheet({ friend, person });
+  }, []);
 
   const copyUsername = async (person: User) => {
     try {
       await navigator.clipboard.writeText(`@${person.username}`);
-      toast({ title: 'Copied', description: `@${person.username} is on your clipboard.` });
+      toast({
+        title: 'Copied',
+        description: `@${person.username} is on your clipboard.`,
+      });
     } catch {
       toast({
         title: 'Copy failed',
@@ -890,165 +1111,53 @@ const Friends = () => {
     letterRefs.current[letter]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const MessageButton = ({
-    person,
-    full,
-  }: {
-    person: User;
-    full?: boolean;
-  }) => (
-    <button
-      type="button"
-      onClick={() => openChat(person)}
-      disabled={openingChatId === person.id}
-      aria-label={`Message ${person.name}`}
-      className={`wiz-tap flex h-10 touch-manipulation items-center justify-center gap-2 rounded-full bg-primary text-[13px] font-bold text-primary-foreground shadow-sm shadow-primary/25 disabled:opacity-60 ${
-        full ? 'w-full' : 'w-10'
-      }`}
-    >
-      {openingChatId === person.id ? (
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
-      ) : (
-        <>
-          <MessageSquareText className="h-[18px] w-[18px]" />
-          {full && <span>Message</span>}
-        </>
-      )}
-    </button>
-  );
-
-  const MoreButton = ({ friend, person }: { friend: Friend; person: User }) => (
-    <button
-      type="button"
-      onClick={() => {
-        tick();
-        setSheet({ friend, person });
-      }}
-      aria-label={`More options for ${person.name}`}
-      className={`wiz-tap flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground ${GLASS}`}
-    >
-      <MoreHorizontal className="h-[18px] w-[18px]" />
-    </button>
-  );
-
-  const FriendRow = ({
-    friend,
-    index,
-  }: {
-    friend: Friend;
-    index: number;
-  }) => {
-    const person = getFriendUser(friend);
-    const isFollowing = Boolean(followingStates[person.id]);
-
-    return (
-      <article
-        style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}
-        className="wiz-rise flex select-none items-center gap-3 border-b border-border/20 px-4 py-3 transition-colors duration-150 last:border-b-0 active:bg-muted/40"
-      >
-        <Link
-          to={`/profile/${person.username}`}
-          className="wiz-tap shrink-0 active:opacity-60"
-          aria-label={`View ${person.name}'s profile`}
-        >
-          <PersonAvatar person={person} />
-        </Link>
-
-        <Link
-          to={`/profile/${person.username}`}
-          className="wiz-tap min-w-0 flex-1 active:opacity-60"
-        >
-          <NameLine person={person} />
-          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-            @{person.username}
-          </p>
-        </Link>
-
-        <div className="hidden sm:block">{isFollowing && <FollowingChip />}</div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <MessageButton person={person} />
-          <MoreButton friend={friend} person={person} />
-        </div>
-      </article>
-    );
-  };
-
-  const FriendCard = ({ friend, index }: { friend: Friend; index: number }) => {
-    const person = getFriendUser(friend);
-    const isFollowing = Boolean(followingStates[person.id]);
-
-    return (
-      <article
-        style={{ animationDelay: `${Math.min(index, 12) * 32}ms` }}
-        className={`wiz-rise relative flex select-none flex-col rounded-[26px] p-4 ${GLASS} shadow-lg shadow-black/[0.04] dark:shadow-black/25`}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <Link
-            to={`/profile/${person.username}`}
-            className="wiz-tap active:opacity-60"
-            aria-label={`View ${person.name}'s profile`}
-          >
-            <PersonAvatar person={person} size="lg" />
-          </Link>
-          <MoreButton friend={friend} person={person} />
-        </div>
-
-        <Link
-          to={`/profile/${person.username}`}
-          className="wiz-tap mt-3 block active:opacity-60"
-        >
-          <NameLine person={person} large />
-          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-            @{person.username}
-          </p>
-        </Link>
-
-        <div className="mt-2.5 h-6">
-          {isFollowing ? (
-            <FollowingChip />
-          ) : (
-            <span className="flex h-6 w-fit items-center gap-1 rounded-full bg-muted/70 px-2 text-[10.5px] font-bold text-muted-foreground">
-              <Users className="h-3 w-3" />
-              Friend
-            </span>
-          )}
-        </div>
-
-        <div className="mt-3.5">
-          <MessageButton person={person} full />
-        </div>
-      </article>
-    );
-  };
+  const panelClass = (tab: FriendsTab, extra = '') =>
+    `wiz-panel mt-0 w-full ${extra} ${activeTab === tab ? 'block' : 'hidden'}`;
 
   return (
     <Layout>
       <style>{`
-        @keyframes wizRise { from { opacity:0; transform: translateY(8px);} to {opacity:1; transform:none;} }
-        @keyframes wizSheetUp { from { transform: translateY(102%);} to { transform: translateY(0);} }
+        @keyframes wizRise { from { opacity:0; transform: translate3d(0,6px,0);} to {opacity:1; transform:none;} }
+        @keyframes wizPanelIn { from { opacity:0; transform: translate3d(0,4px,0);} to {opacity:1; transform:none;} }
+        @keyframes wizSheetUp { from { transform: translate3d(0,102%,0);} to { transform: translate3d(0,0,0);} }
         @keyframes wizVeil { from {opacity:0;} to {opacity:1;} }
         @keyframes wizDrift {
-          0%,100% { transform: translate3d(0,0,0) scale(1); }
-          50% { transform: translate3d(3%, -4%, 0) scale(1.08); }
+          0%,100% { transform: translate3d(0,0,0); }
+          50% { transform: translate3d(2.5%, -3%, 0); }
         }
-        .wiz-rise { animation: wizRise .34s cubic-bezier(.22,1,.36,1) backwards; }
-        .wiz-sheet { animation: wizSheetUp .38s cubic-bezier(.22,1,.36,1); }
-        .wiz-veil { animation: wizVeil .24s ease-out; }
-        .wiz-drift { animation: wizDrift 22s ease-in-out infinite; }
-        .wiz-tap { transition: transform 150ms cubic-bezier(.22,1,.36,1), background-color 150ms ease, opacity 150ms ease; }
+        .wiz-rise { animation: wizRise .26s cubic-bezier(.22,1,.36,1) backwards; }
+        .wiz-panel[data-state='active'] { animation: wizPanelIn .2s cubic-bezier(.22,1,.36,1); }
+        .wiz-sheet { animation: wizSheetUp .34s cubic-bezier(.22,1,.36,1); will-change: transform; }
+        .wiz-veil { animation: wizVeil .2s ease-out; }
+        .wiz-drift { animation: wizDrift 26s ease-in-out infinite; will-change: transform; }
+        .wiz-pill {
+          transition: transform 260ms cubic-bezier(.22,1,.36,1);
+          will-change: transform;
+        }
+        .wiz-tap {
+          transition: transform 140ms cubic-bezier(.22,1,.36,1), background-color 140ms ease, opacity 140ms ease;
+        }
         .wiz-tap:active { transform: scale(.94); }
-        .wiz-rail { scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; }
+        .wiz-bar {
+          backdrop-filter: blur(18px) saturate(160%);
+          -webkit-backdrop-filter: blur(18px) saturate(160%);
+        }
+        .wiz-rail {
+          scrollbar-width: none; -ms-overflow-style: none;
+          -webkit-overflow-scrolling: touch;
+          overscroll-behavior-x: contain;
+          scroll-snap-type: x proximity;
+        }
         .wiz-rail::-webkit-scrollbar { display: none; }
-        html { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / .35) transparent; }
-        html::-webkit-scrollbar { width: 10px; height: 10px; }
-        html::-webkit-scrollbar-track { background: transparent; }
-        html::-webkit-scrollbar-thumb {
+        .wiz-friends-root { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / .35) transparent; }
+        .wiz-friends-root::-webkit-scrollbar { width: 10px; height: 10px; }
+        .wiz-friends-root::-webkit-scrollbar-track { background: transparent; }
+        .wiz-friends-root::-webkit-scrollbar-thumb {
           background: hsl(var(--primary) / .3); border-radius: 999px;
           border: 3px solid transparent; background-clip: content-box;
         }
-        html::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .55); background-clip: content-box; }
-        .wiz-scroll { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / .3) transparent; }
+        .wiz-friends-root::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .55); background-clip: content-box; }
+        .wiz-scroll { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / .3) transparent; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
         .wiz-scroll::-webkit-scrollbar { width: 8px; }
         .wiz-scroll::-webkit-scrollbar-track { background: transparent; }
         .wiz-scroll::-webkit-scrollbar-thumb {
@@ -1057,39 +1166,34 @@ const Friends = () => {
         }
         .wiz-scroll::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / .5); background-clip: content-box; }
         @media (prefers-reduced-motion: reduce) {
-          .wiz-rise, .wiz-sheet, .wiz-veil, .wiz-drift { animation: none; }
+          .wiz-rise, .wiz-panel[data-state='active'], .wiz-sheet, .wiz-veil, .wiz-drift { animation: none; }
           .wiz-tap:active { transform: none; }
+          .wiz-pill { transition: none; }
         }
       `}</style>
 
       <main
-        className="relative min-h-[100dvh] w-full overflow-x-hidden bg-background text-foreground antialiased"
+        className="relative min-h-[100dvh] w-full overflow-x-hidden bg-background text-muted-foreground antialiased"
         style={{ WebkitTapHighlightColor: 'transparent' }}
       >
-        {/* Ambient light + grain behind the glass */}
+        {/* Ambient light behind the glass — no grain overlay (it forced a
+            full-page recomposite on every scroll frame). */}
         <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <div className="wiz-drift absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full bg-primary/[0.14] blur-[100px]" />
+          <div className="wiz-drift absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full bg-primary/[0.14] blur-[80px]" />
           <div
-            className="wiz-drift absolute -right-28 top-1/4 h-[26rem] w-[26rem] rounded-full bg-primary/[0.10] blur-[100px]"
-            style={{ animationDelay: '-7s' }}
+            className="wiz-drift absolute -right-28 top-1/4 h-[26rem] w-[26rem] rounded-full bg-primary/[0.10] blur-[80px]"
+            style={{ animationDelay: '-9s' }}
           />
           <div
-            className="wiz-drift absolute bottom-0 left-1/3 h-[24rem] w-[24rem] rounded-full bg-muted-foreground/[0.08] blur-[100px]"
-            style={{ animationDelay: '-14s' }}
-          />
-          <div
-            className="absolute inset-0 opacity-[0.035] mix-blend-overlay"
-            style={{
-              backgroundImage:
-                "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-            }}
+            className="wiz-drift absolute bottom-0 left-1/3 h-[24rem] w-[24rem] rounded-full bg-muted-foreground/[0.08] blur-[80px]"
+            style={{ animationDelay: '-18s' }}
           />
         </div>
 
         <div className="relative z-10 flex w-full items-start">
           {/* ---------------- Desktop glass sidebar ---------------- */}
           <aside
-            className={`wiz-scroll sticky top-0 hidden h-[100dvh] w-[320px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-border/30 px-5 py-6 xl:flex 2xl:w-[360px] ${GLASS_STRONG}`}
+            className={`wiz-scroll sticky top-0 hidden h-[100dvh] w-[320px] shrink-0 flex-col gap-4 overflow-y-auto px-5 py-6 xl:flex 2xl:w-[360px] ${GLASS_STRONG}`}
             style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}
           >
             <div className="flex select-none items-center gap-3">
@@ -1097,16 +1201,16 @@ const Friends = () => {
                 <Users className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground/60">
                   WizChat
                 </p>
-                <p className="text-[19px] font-extrabold leading-tight tracking-tight text-foreground">
+                <p className="text-[19px] font-extrabold leading-tight tracking-tight text-muted-foreground">
                   Friends
                 </p>
               </div>
             </div>
 
-            <section className={`relative overflow-hidden rounded-[26px] p-4 ${GLASS}`}>
+            <section className={`relative overflow-hidden rounded-[26px] p-4 ${SURFACE}`}>
               <div
                 aria-hidden
                 className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-primary/20 blur-3xl"
@@ -1123,10 +1227,10 @@ const Friends = () => {
                     </div>
                   )}
                 </div>
-                <p className="mt-3 text-[15px] font-bold tracking-tight text-foreground">
+                <p className="mt-3 text-[15px] font-bold tracking-tight text-muted-foreground">
                   Your circle
                 </p>
-                <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                <p className="mt-0.5 text-[12.5px] text-muted-foreground/70">
                   {acceptedFriends.length}{' '}
                   {acceptedFriends.length === 1 ? 'friend' : 'friends'}
                   {pendingRequests.length > 0 && ` · ${pendingRequests.length} waiting`}
@@ -1147,15 +1251,14 @@ const Friends = () => {
             {/* Vertical sliding nav — same spring as the mini tabs */}
             <nav
               aria-label="Friend sections"
-              className={`relative flex flex-col rounded-[26px] p-1 ${GLASS}`}
+              className={`relative flex flex-col rounded-[26px] p-1 ${SURFACE}`}
             >
               <span
                 aria-hidden
-                className="absolute left-1 right-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30 transition-transform duration-300"
+                className="wiz-pill absolute left-1 right-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30"
                 style={{
                   height: 'calc((100% - 8px) / 3)',
-                  transform: `translateY(${activeIndex * 100}%)`,
-                  transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  transform: `translate3d(0, ${activeIndex * 100}%, 0)`,
                 }}
               />
               {TAB_META.map((tab) => {
@@ -1177,7 +1280,7 @@ const Friends = () => {
                       className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${
                         active
                           ? 'bg-primary-foreground/25 text-primary-foreground'
-                          : 'bg-muted-foreground/15 text-muted-foreground'
+                          : 'bg-muted-foreground/15 text-muted-foreground/70'
                       }`}
                     >
                       {counts[tab.key]}
@@ -1188,7 +1291,7 @@ const Friends = () => {
             </nav>
 
             <div className="space-y-2.5">
-              <p className="px-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-muted-foreground">
+              <p className="px-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-muted-foreground/60">
                 Display
               </p>
               <SortSelect value={sort} onChange={changeSort} full />
@@ -1202,7 +1305,7 @@ const Friends = () => {
 
             <div className="mt-auto space-y-2 pt-2">
               {isOffline && (
-                <div className={`flex items-center gap-2 rounded-full px-3 py-2 text-[11.5px] font-bold text-muted-foreground ${GLASS}`}>
+                <div className={`flex items-center gap-2 rounded-full px-3 py-2 text-[11.5px] font-bold text-muted-foreground/70 ${SURFACE}`}>
                   <WifiOff className="h-3.5 w-3.5 shrink-0" />
                   Offline · saved friends available
                 </div>
@@ -1211,7 +1314,7 @@ const Friends = () => {
                 type="button"
                 onClick={() => loadFriends()}
                 disabled={loading || isOffline}
-                className={`wiz-tap flex h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-full text-[13px] font-bold text-foreground disabled:opacity-40 ${GLASS}`}
+                className={`wiz-tap flex h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-full text-[13px] font-bold text-muted-foreground disabled:opacity-40 ${SURFACE}`}
               >
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 Refresh
@@ -1228,16 +1331,17 @@ const Friends = () => {
             >
               {/* Frosted control bar */}
               <div
-                className={`sticky top-0 z-30 transition-[background-color,border-color] duration-300 ${
+                className={`wiz-bar sticky top-0 z-30 transition-[background-color,border-color] duration-300 ${
                   condensed
-                    ? 'border-b border-border/40 bg-background/70 backdrop-blur-2xl'
-                    : 'border-b border-transparent bg-background/45 backdrop-blur-2xl'
+                    ? 'border-b border-border/45 bg-background/70'
+                    : 'border-b border-transparent bg-background/45'
                 }`}
                 style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
               >
                 <div className="w-full px-4 sm:px-6 xl:px-8">
                   <header className="flex select-none items-end justify-between gap-3 pb-3 pt-3">
                     <div className="min-w-0">
+                      {/* The ONLY black element on the page (white in dark). */}
                       <h1
                         className={`font-extrabold tracking-tight text-foreground transition-all duration-300 ${
                           condensed ? 'text-[20px] leading-6' : 'text-[30px] leading-9'
@@ -1254,7 +1358,7 @@ const Friends = () => {
                           condensed ? 'max-h-0 opacity-0' : 'mt-0.5 max-h-6 opacity-100'
                         }`}
                       >
-                        <p className="truncate text-[12.5px] font-medium text-muted-foreground">
+                        <p className="truncate text-[12.5px] font-medium text-muted-foreground/70">
                           {acceptedFriends.length > 0
                             ? `${acceptedFriends.length} in your circle · ${pendingRequests.length} waiting`
                             : 'Your people, your connections'}
@@ -1264,7 +1368,7 @@ const Friends = () => {
 
                     <div className="flex shrink-0 items-center gap-2 xl:hidden">
                       {isOffline && (
-                        <span className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-muted-foreground ${GLASS}`}>
+                        <span className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-muted-foreground/70 ${SURFACE}`}>
                           <WifiOff className="h-3.5 w-3.5" />
                           Offline
                         </span>
@@ -1274,22 +1378,22 @@ const Friends = () => {
                         onClick={() => loadFriends()}
                         disabled={loading || isOffline}
                         aria-label="Refresh friends"
-                        className={`wiz-tap flex h-10 w-10 touch-manipulation items-center justify-center rounded-full text-foreground/70 disabled:opacity-40 ${GLASS}`}
+                        className={`wiz-tap flex h-10 w-10 touch-manipulation items-center justify-center rounded-full text-muted-foreground/70 disabled:opacity-40 ${SURFACE}`}
                       >
                         <RefreshCw className={`h-[18px] w-[18px] ${loading ? 'animate-spin' : ''}`} />
                       </button>
                     </div>
                   </header>
 
-                  <div className={`relative flex items-center rounded-full ${GLASS}`}>
-                    <Search className="pointer-events-none absolute left-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted-foreground" />
+                  <div className={`relative flex items-center rounded-full ${SURFACE}`}>
+                    <Search className="pointer-events-none absolute left-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted-foreground/70" />
                     <Input
                       ref={searchRef}
                       placeholder="Search friends and people"
                       value={searchTerm}
                       onChange={(event) => setSearchTerm(event.target.value)}
                       aria-label="Search people by name or username"
-                      className="h-11 rounded-full border-0 bg-transparent pl-11 pr-11 text-[15px] shadow-none focus-visible:ring-0"
+                      className="h-11 rounded-full border-0 bg-transparent pl-11 pr-11 text-[15px] text-muted-foreground shadow-none placeholder:text-muted-foreground/60 focus-visible:ring-0"
                     />
                     {searchTerm ? (
                       <button
@@ -1304,21 +1408,20 @@ const Friends = () => {
                         <X className="h-3.5 w-3.5" />
                       </button>
                     ) : (
-                      <kbd className="pointer-events-none absolute right-3.5 top-1/2 hidden -translate-y-1/2 rounded-md bg-muted-foreground/15 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground xl:block">
+                      <kbd className="pointer-events-none absolute right-3.5 top-1/2 hidden -translate-y-1/2 rounded-md bg-muted-foreground/15 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground/70 xl:block">
                         /
                       </kbd>
                     )}
                   </div>
 
                   {/* Mini tabs — sliding pill */}
-                  <TabsList className={`relative my-3 grid h-11 w-full grid-cols-3 rounded-full p-1 xl:hidden ${GLASS}`}>
+                  <TabsList className={`relative my-3 grid h-11 w-full grid-cols-3 rounded-full p-1 xl:hidden ${SURFACE}`}>
                     <span
                       aria-hidden
-                      className="absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30 transition-transform duration-300"
+                      className="wiz-pill absolute bottom-1 left-1 top-1 rounded-full bg-primary shadow-sm shadow-primary/30"
                       style={{
                         width: 'calc((100% - 8px) / 3)',
-                        transform: `translateX(${activeIndex * 100}%)`,
-                        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
                       }}
                     />
                     {TAB_META.map((tab) => {
@@ -1335,7 +1438,7 @@ const Friends = () => {
                               className={`rounded-full px-1.5 py-px text-[10px] font-extrabold tabular-nums ${
                                 active
                                   ? 'bg-primary-foreground/25 text-primary-foreground'
-                                  : 'bg-muted-foreground/15 text-muted-foreground'
+                                  : 'bg-muted-foreground/15 text-muted-foreground/70'
                               }`}
                             >
                               {counts[tab.key]}
@@ -1347,7 +1450,10 @@ const Friends = () => {
                   </TabsList>
 
                   {/* Tool row (mobile / tablet) */}
-                  <div className="wiz-rail -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 xl:hidden">
+                  <div
+                    data-wiz-rail="x"
+                    className="wiz-rail -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 xl:hidden"
+                  >
                     <SortSelect value={sort} onChange={changeSort} />
                     <ViewToggle value={view} onChange={changeView} />
                     <FollowingFilter
@@ -1367,9 +1473,9 @@ const Friends = () => {
                 }}
               >
                 {isOffline && (
-                  <div className={`wiz-rise mb-4 flex items-start gap-2.5 rounded-3xl p-3.5 xl:hidden ${GLASS}`}>
-                    <WifiOff className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
-                    <p className="text-[13px] font-medium leading-snug text-muted-foreground">
+                  <div className={`wiz-rise mb-4 flex items-start gap-2.5 rounded-3xl p-3.5 xl:hidden ${SURFACE}`}>
+                    <WifiOff className="mt-px h-4 w-4 shrink-0 text-muted-foreground/70" />
+                    <p className="text-[13px] font-medium leading-snug text-muted-foreground/70">
                       You're offline. Your saved friends are still available.
                     </p>
                   </div>
@@ -1387,8 +1493,8 @@ const Friends = () => {
                         {searchResults.map((searchUser, index) => (
                           <div
                             key={searchUser.id}
-                            style={{ animationDelay: `${Math.min(index, 8) * 32}ms` }}
-                            className="wiz-rise flex items-center gap-3 border-b border-border/20 px-4 py-3 last:border-b-0"
+                            style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
+                            className="wiz-rise flex items-center gap-3 border-b border-border/25 px-4 py-3 last:border-b-0"
                           >
                             <Link
                               to={`/profile/${searchUser.username}`}
@@ -1402,7 +1508,7 @@ const Friends = () => {
                               className="wiz-tap min-w-0 flex-1 active:opacity-60"
                             >
                               <NameLine person={searchUser} />
-                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
                                 @{searchUser.username}
                               </p>
                             </Link>
@@ -1418,12 +1524,12 @@ const Friends = () => {
                         ))}
                       </div>
                     ) : (
-                      <div className={`wiz-rise rounded-3xl px-4 py-9 text-center ${GLASS}`}>
-                        <Search className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-                        <p className="text-sm font-bold text-foreground">
+                      <div className={`wiz-rise rounded-3xl px-4 py-9 text-center ${SURFACE}`}>
+                        <Search className="mx-auto mb-2 h-6 w-6 text-muted-foreground/70" />
+                        <p className="text-sm font-bold text-muted-foreground">
                           No new people found
                         </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground/70">
                           Try another name or username.
                         </p>
                       </div>
@@ -1432,9 +1538,13 @@ const Friends = () => {
                 )}
 
                 {/* ---------------- Friends ---------------- */}
-                <TabsContent value="friends" className="mt-0 w-full space-y-4">
+                <TabsContent
+                  value="friends"
+                  forceMount
+                  className={panelClass('friends', 'space-y-4')}
+                >
                   {!isSearching && circlePreview.length > 0 && (
-                    <section className={`wiz-rise relative overflow-hidden rounded-[26px] p-4 xl:hidden ${GLASS}`}>
+                    <section className={`wiz-rise relative overflow-hidden rounded-[26px] p-4 xl:hidden ${SURFACE}`}>
                       <div
                         aria-hidden
                         className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-primary/20 blur-3xl"
@@ -1446,10 +1556,10 @@ const Friends = () => {
                           ))}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[15px] font-bold tracking-tight text-foreground">
+                          <p className="text-[15px] font-bold tracking-tight text-muted-foreground">
                             Your circle
                           </p>
-                          <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
+                          <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground/70">
                             {acceptedFriends.length}{' '}
                             {acceptedFriends.length === 1 ? 'friend' : 'friends'}
                             {pendingRequests.length > 0 && ` · ${pendingRequests.length} waiting`}
@@ -1504,9 +1614,21 @@ const Friends = () => {
                       />
                     ) : view === 'grid' ? (
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                        {visibleFriends.map((friend, index) => (
-                          <FriendCard key={friend.id} friend={friend} index={index} />
-                        ))}
+                        {visibleFriends.map((friend, index) => {
+                          const person = getFriendUser(friend);
+                          return (
+                            <FriendCard
+                              key={friend.id}
+                              friend={friend}
+                              person={person}
+                              index={index}
+                              isFollowing={Boolean(followingStates[person.id])}
+                              busy={openingChatId === person.id}
+                              onOpenChat={openChat}
+                              onMore={handleMore}
+                            />
+                          );
+                        })}
                       </div>
                     ) : letterGroups ? (
                       <div className="space-y-4">
@@ -1520,25 +1642,49 @@ const Friends = () => {
                           >
                             <SectionLabel title={letter} count={items.length} />
                             <div className={PANEL}>
-                              {items.map((friend, index) => (
-                                <FriendRow key={friend.id} friend={friend} index={index} />
-                              ))}
+                              {items.map((friend, index) => {
+                                const person = getFriendUser(friend);
+                                return (
+                                  <FriendRow
+                                    key={friend.id}
+                                    friend={friend}
+                                    person={person}
+                                    index={index}
+                                    isFollowing={Boolean(followingStates[person.id])}
+                                    busy={openingChatId === person.id}
+                                    onOpenChat={openChat}
+                                    onMore={handleMore}
+                                  />
+                                );
+                              })}
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
                       <div className={PANEL}>
-                        {visibleFriends.map((friend, index) => (
-                          <FriendRow key={friend.id} friend={friend} index={index} />
-                        ))}
+                        {visibleFriends.map((friend, index) => {
+                          const person = getFriendUser(friend);
+                          return (
+                            <FriendRow
+                              key={friend.id}
+                              friend={friend}
+                              person={person}
+                              index={index}
+                              isFollowing={Boolean(followingStates[person.id])}
+                              busy={openingChatId === person.id}
+                              onOpenChat={openChat}
+                              onMore={handleMore}
+                            />
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 </TabsContent>
 
                 {/* ---------------- Requests ---------------- */}
-                <TabsContent value="pending" className="mt-0 w-full">
+                <TabsContent value="pending" forceMount className={panelClass('pending')}>
                   <SectionLabel title="Waiting for you" count={pendingRequests.length} />
 
                   {pendingRequests.length > 0 ? (
@@ -1547,8 +1693,8 @@ const Friends = () => {
                         {pendingRequests.map((request, index) => (
                           <article
                             key={request.id}
-                            style={{ animationDelay: `${Math.min(index, 12) * 32}ms` }}
-                            className={`wiz-rise flex select-none flex-col rounded-[26px] p-4 ${GLASS} shadow-lg shadow-black/[0.04] dark:shadow-black/25`}
+                            style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
+                            className={`wiz-rise flex select-none flex-col p-4 ${CARD}`}
                           >
                             <Link
                               to={`/profile/${request.requester.username}`}
@@ -1558,7 +1704,7 @@ const Friends = () => {
                             </Link>
                             <div className="mt-3">
                               <NameLine person={request.requester} large />
-                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
                                 Wants to connect
                               </p>
                             </div>
@@ -1577,7 +1723,7 @@ const Friends = () => {
                                 disabled
                                 title="Decline unavailable"
                                 aria-label="Decline request unavailable"
-                                className="h-10 rounded-full bg-muted/60 px-4 text-[13px] font-bold text-muted-foreground"
+                                className="h-10 rounded-full border border-border/40 bg-muted/60 px-4 text-[13px] font-bold text-muted-foreground/70 hover:bg-muted/60 hover:text-muted-foreground/70"
                               >
                                 Decline
                               </Button>
@@ -1590,8 +1736,8 @@ const Friends = () => {
                         {pendingRequests.map((request, index) => (
                           <article
                             key={request.id}
-                            style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}
-                            className="wiz-rise flex select-none items-center gap-3 border-b border-border/20 px-4 py-3.5 last:border-b-0"
+                            style={{ animationDelay: `${Math.min(index, 8) * 20}ms` }}
+                            className="wiz-rise flex select-none items-center gap-3 border-b border-border/25 px-4 py-3.5 last:border-b-0"
                           >
                             <Link
                               to={`/profile/${request.requester.username}`}
@@ -1601,7 +1747,7 @@ const Friends = () => {
                             </Link>
                             <div className="min-w-0 flex-1">
                               <NameLine person={request.requester} />
-                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
                                 Wants to connect
                               </p>
                             </div>
@@ -1620,7 +1766,7 @@ const Friends = () => {
                                 disabled
                                 title="Decline unavailable"
                                 aria-label="Decline request unavailable"
-                                className={`h-9 w-9 shrink-0 rounded-full text-muted-foreground ${GLASS}`}
+                                className={`h-9 w-9 shrink-0 rounded-full text-muted-foreground/70 hover:bg-muted/60 hover:text-muted-foreground/70 ${SURFACE}`}
                               >
                                 <X className="h-4 w-4" />
                               </Button>
@@ -1639,7 +1785,7 @@ const Friends = () => {
                 </TabsContent>
 
                 {/* ---------------- Sent ---------------- */}
-                <TabsContent value="sent" className="mt-0 w-full">
+                <TabsContent value="sent" forceMount className={panelClass('sent')}>
                   <SectionLabel title="Awaiting response" count={sentRequests.length} />
 
                   {sentRequests.length > 0 ? (
@@ -1648,8 +1794,8 @@ const Friends = () => {
                         {sentRequests.map((request, index) => (
                           <article
                             key={request.id}
-                            style={{ animationDelay: `${Math.min(index, 12) * 32}ms` }}
-                            className={`wiz-rise flex select-none flex-col rounded-[26px] p-4 ${GLASS} shadow-lg shadow-black/[0.04] dark:shadow-black/25`}
+                            style={{ animationDelay: `${Math.min(index, 8) * 22}ms` }}
+                            className={`wiz-rise flex select-none flex-col p-4 ${CARD}`}
                           >
                             <Link
                               to={`/profile/${request.addressee.username}`}
@@ -1659,11 +1805,11 @@ const Friends = () => {
                             </Link>
                             <div className="mt-3">
                               <NameLine person={request.addressee} large />
-                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
                                 @{request.addressee.username}
                               </p>
                             </div>
-                            <span className="mt-4 flex h-10 items-center justify-center gap-1.5 rounded-full bg-muted/70 text-[12.5px] font-bold text-muted-foreground">
+                            <span className="mt-4 flex h-10 items-center justify-center gap-1.5 rounded-full border border-border/40 bg-muted/70 text-[12.5px] font-bold text-muted-foreground/70">
                               <Clock className="h-3.5 w-3.5" />
                               Pending
                             </span>
@@ -1675,8 +1821,8 @@ const Friends = () => {
                         {sentRequests.map((request, index) => (
                           <article
                             key={request.id}
-                            style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}
-                            className="wiz-rise flex select-none items-center gap-3 border-b border-border/20 px-4 py-3.5 last:border-b-0"
+                            style={{ animationDelay: `${Math.min(index, 8) * 20}ms` }}
+                            className="wiz-rise flex select-none items-center gap-3 border-b border-border/25 px-4 py-3.5 last:border-b-0"
                           >
                             <Link
                               to={`/profile/${request.addressee.username}`}
@@ -1689,11 +1835,11 @@ const Friends = () => {
                               className="wiz-tap min-w-0 flex-1 active:opacity-60"
                             >
                               <NameLine person={request.addressee} />
-                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                              <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">
                                 @{request.addressee.username}
                               </p>
                             </Link>
-                            <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-muted/70 px-3 text-[11.5px] font-bold text-muted-foreground">
+                            <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border/40 bg-muted/70 px-3 text-[11.5px] font-bold text-muted-foreground/70">
                               <Clock className="h-3.5 w-3.5" />
                               Pending
                             </span>
@@ -1711,7 +1857,7 @@ const Friends = () => {
                 </TabsContent>
 
                 {!loading && activeTab === 'friends' && visibleFriends.length > 6 && (
-                  <div className="flex select-none items-center justify-center gap-2.5 py-8 text-muted-foreground/60">
+                  <div className="flex select-none items-center justify-center gap-2.5 py-8 text-muted-foreground/50">
                     <span className="h-px w-8 rounded-full bg-border" />
                     <Check className="h-3.5 w-3.5" />
                     <span className="text-[11px] font-semibold">
@@ -1728,14 +1874,14 @@ const Friends = () => {
         {/* ---------------- A–Z jump rail ---------------- */}
         {showRail && letterGroups && (
           <div className="fixed right-1.5 top-1/2 z-20 -translate-y-1/2">
-            <div className={`flex flex-col items-center gap-0.5 rounded-full px-1 py-2 ${GLASS}`}>
+            <div className={`flex flex-col items-center gap-0.5 rounded-full px-1 py-2 ${SURFACE}`}>
               {letterGroups.map(([letter]) => (
                 <button
                   key={letter}
                   type="button"
                   onClick={() => jumpToLetter(letter)}
                   aria-label={`Jump to ${letter}`}
-                  className="flex h-[15px] w-4 touch-manipulation items-center justify-center rounded-full text-[9.5px] font-extrabold text-muted-foreground transition-colors duration-150 active:bg-primary active:text-primary-foreground"
+                  className="flex h-[15px] w-4 touch-manipulation items-center justify-center rounded-full text-[9.5px] font-extrabold text-muted-foreground/70 transition-colors duration-150 active:bg-primary active:text-primary-foreground"
                 >
                   {letter}
                 </button>
@@ -1763,16 +1909,16 @@ const Friends = () => {
                 paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
               }}
             >
-              <div className={`overflow-hidden rounded-[28px] ${GLASS_STRONG} shadow-2xl shadow-black/25`}>
+              <div className={`overflow-hidden rounded-[28px] ${GLASS_STRONG} shadow-2xl shadow-muted-foreground/20`}>
                 <div className="flex justify-center pt-2.5 sm:hidden">
                   <span className="h-1 w-9 rounded-full bg-muted-foreground/30" />
                 </div>
 
-                <div className="flex items-center gap-3 border-b border-border/25 px-4 py-3.5">
+                <div className="flex items-center gap-3 border-b border-border/30 px-4 py-3.5">
                   <PersonAvatar person={sheet.person} size="sm" />
                   <div className="min-w-0 flex-1">
                     <NameLine person={sheet.person} />
-                    <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
+                    <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground/70">
                       @{sheet.person.username}
                     </p>
                   </div>
@@ -1795,7 +1941,7 @@ const Friends = () => {
                     key: 'profile',
                     label: 'View profile',
                     icon: UserRound,
-                    tone: 'text-muted-foreground',
+                    tone: 'text-muted-foreground/70',
                     run: () => {
                       const person = sheet.person;
                       setSheet(null);
@@ -1818,7 +1964,7 @@ const Friends = () => {
                     key: 'copy',
                     label: 'Copy username',
                     icon: Copy,
-                    tone: 'text-muted-foreground',
+                    tone: 'text-muted-foreground/70',
                     run: () => {
                       const person = sheet.person;
                       setSheet(null);
@@ -1832,7 +1978,7 @@ const Friends = () => {
                       key={action.key}
                       type="button"
                       onClick={action.run}
-                      className="wiz-tap flex w-full touch-manipulation items-center gap-3 border-b border-border/20 px-5 py-4 text-left text-[15px] font-semibold text-foreground active:bg-muted/50"
+                      className="wiz-tap flex w-full touch-manipulation items-center gap-3 border-b border-border/25 px-5 py-4 text-left text-[15px] font-semibold text-muted-foreground active:bg-muted/50"
                     >
                       <Icon className={`h-[18px] w-[18px] ${action.tone}`} />
                       {action.label}
@@ -1857,7 +2003,7 @@ const Friends = () => {
               <button
                 type="button"
                 onClick={() => setSheet(null)}
-                className={`wiz-tap mt-2 h-14 w-full touch-manipulation rounded-[28px] text-[16px] font-bold text-foreground ${GLASS_STRONG}`}
+                className={`wiz-tap mt-2 h-14 w-full touch-manipulation rounded-[28px] text-[16px] font-bold text-muted-foreground ${GLASS_STRONG}`}
               >
                 Cancel
               </button>
