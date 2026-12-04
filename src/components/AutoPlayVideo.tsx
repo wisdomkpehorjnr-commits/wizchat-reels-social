@@ -8,8 +8,9 @@ interface AutoPlayVideoProps {
 type Dimensions = { width: number; height: number };
 
 const DB_NAME = 'wizchat_watched_videos';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'videos';
+const PREVIEW_STORE_NAME = 'previews';
 
 const MIN_RATIO = 9 / 16;
 const MAX_VIDEO_HEIGHT = '70vh';
@@ -108,6 +109,11 @@ function openVideoDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(STORE_NAME)) {
         database.createObjectStore(STORE_NAME, { keyPath: 'url' });
       }
+
+      // Keep lightweight preview frames separately from watched video files.
+      if (!database.objectStoreNames.contains(PREVIEW_STORE_NAME)) {
+        database.createObjectStore(PREVIEW_STORE_NAME, { keyPath: 'url' });
+      }
     };
 
     request.onsuccess = () => resolve(request.result);
@@ -144,6 +150,39 @@ async function saveCachedVideo(url: string, blob: Blob): Promise<void> {
     transaction.objectStore(STORE_NAME).put({
       url,
       blob,
+      savedAt: Date.now(),
+    });
+
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+async function getCachedPreview(url: string): Promise<string | null> {
+  const database = await openVideoDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(PREVIEW_STORE_NAME, 'readonly');
+    const request = transaction.objectStore(PREVIEW_STORE_NAME).get(url);
+
+    request.onsuccess = () => {
+      resolve(typeof request.result?.dataUrl === 'string' ? request.result.dataUrl : null);
+    };
+
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveCachedPreview(url: string, dataUrl: string): Promise<void> {
+  const database = await openVideoDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(PREVIEW_STORE_NAME, 'readwrite');
+
+    transaction.objectStore(PREVIEW_STORE_NAME).put({
+      url,
+      dataUrl,
       savedAt: Date.now(),
     });
 
@@ -203,7 +242,7 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
     video.preload = 'metadata';
     video.muted = true;
     video.playsInline = true;
-    
+
     if (typeof source === 'string') {
       video.crossOrigin = 'anonymous';
       video.src = source;
@@ -225,33 +264,60 @@ async function generatePreviewFrame(source: string | Blob): Promise<string | nul
 
 // Get or create a preview for the video URL
 async function getVideoPreview(videoUrl: string, cachedBlob?: Blob | null): Promise<string | null> {
-  // Check memory cache first
-  const cached = previewCache.get(videoUrl);
-  if (cached) return cached;
+  // Memory first, then persistent storage so the preview remains available offline.
+  const memoryCached = previewCache.get(videoUrl);
+  if (memoryCached) return memoryCached;
+
+  try {
+    const storedPreview = await getCachedPreview(videoUrl);
+    if (storedPreview) {
+      previewCache.set(videoUrl, storedPreview);
+      return storedPreview;
+    }
+  } catch {
+    // Continue; preview storage may be unavailable on some browsers.
+  }
 
   let preview: string | null = null;
 
-  // If we have a cached blob (offline), use it to generate preview
   if (cachedBlob) {
     preview = await generatePreviewFrame(cachedBlob);
-  } else {
-    // Try to fetch a small portion to generate preview (only works online)
+  } else if (navigator.onLine) {
+    // A tiny byte-range response often cannot be decoded because MP4 metadata
+    // may be stored near the end of the file. Try it first, then let the browser
+    // seek the remote video directly for its first frame. This does not save the
+    // full video into the watched-video cache.
     try {
-      const response = await fetch(videoUrl, { 
-        headers: { Range: 'bytes=0-65536' } // Fetch first 64KB only
+      const response = await fetch(videoUrl, {
+        headers: { Range: 'bytes=0-262143' },
       });
-      if (response.ok) {
+
+      if (response.status === 206) {
         const blob = await response.blob();
-        preview = await generatePreviewFrame(blob);
+        if (blob.size > 0) {
+          preview = await generatePreviewFrame(blob);
+        }
+      } else {
+        // Some servers ignore Range and return the entire video (HTTP 200).
+        // Do not consume that response just to make a thumbnail.
+        await response.body?.cancel();
       }
     } catch {
-      // Fall back to full URL loading
+      // The direct URL attempt below is the fallback.
+    }
+
+    if (!preview) {
       preview = await generatePreviewFrame(videoUrl);
     }
   }
 
   if (preview) {
     previewCache.set(videoUrl, preview);
+    try {
+      await saveCachedPreview(videoUrl, preview);
+    } catch {
+      // Keep the in-memory preview even if persistent storage is unavailable.
+    }
   }
 
   return preview;
@@ -367,6 +433,19 @@ export default function AutoPlayVideo({
         return;
       }
 
+      // Load a previously generated preview without needing the video itself.
+      try {
+        const storedPreview = await getCachedPreview(videoUrl);
+        if (cancelled) return;
+        if (storedPreview) {
+          previewCache.set(videoUrl, storedPreview);
+          setPreviewUrl(storedPreview);
+          return;
+        }
+      } catch {
+        // Continue to the watched-video cache / online preview path.
+      }
+
       // Check if we have the video cached in IndexedDB for offline preview
       try {
         const cachedBlob = await getCachedVideo(videoUrl);
@@ -414,9 +493,10 @@ export default function AutoPlayVideo({
 
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-      
+
       previewCache.set(videoUrl, dataUrl);
       setPreviewUrl(dataUrl);
+      void saveCachedPreview(videoUrl, dataUrl).catch(() => {});
     } catch {
       // Canvas capture failed (CORS), keep existing preview
     }
