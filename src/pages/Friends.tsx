@@ -5,7 +5,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage as RawAvatarImage } from '@/components/ui/avatar';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage as RawAvatarImage,
+} from '@/components/ui/avatar';
 import { useImageCache } from '@/hooks/useImageCache';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -22,10 +26,8 @@ import {
   MessageSquareText,
   WifiOff,
   Sparkles,
-  ArrowUpRight,
   UserRoundPlus,
   RefreshCw,
-  UserRoundCheck,
 } from 'lucide-react';
 import { Friend, User } from '@/types';
 import { dataService } from '@/services/dataService';
@@ -72,11 +74,9 @@ const Friends = () => {
   const localStorageFriends = useMemo((): Friend[] => {
     try {
       const raw = localStorage.getItem('friends-list');
-
       if (!raw) return [];
 
       const parsed = JSON.parse(raw) as { data?: Friend[] };
-
       return Array.isArray(parsed?.data) ? parsed.data : [];
     } catch {
       return [];
@@ -86,7 +86,6 @@ const Friends = () => {
   const {
     cachedData: tabCachedFriends,
     cacheData: cacheTabFriends,
-    cacheStatus,
   } = useTabCache({
     tabId: 'friends-tab',
     enabled: true,
@@ -104,16 +103,13 @@ const Friends = () => {
     ttl: 365 * 24 * 60 * 60 * 1000,
   });
 
-  const [friends, setFriends] = useState<Friend[]>(
-    tabCachedFriends || cachedFriends || localStorageFriends || []
-  );
+  const initialFriends =
+    tabCachedFriends || cachedFriends || localStorageFriends;
 
+  const [friends, setFriends] = useState<Friend[]>(initialFriends);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<User[]>([]);
-  const [loading, setLoading] = useState(
-    !(tabCachedFriends || cachedFriends || localStorageFriends)
-  );
-  const [error, setError] = useState<Error | null>(null);
+  const [loading, setLoading] = useState(initialFriends.length === 0);
   const [searchLoading, setSearchLoading] = useState(false);
 
   const [followingStates, setFollowingStates] = useState<Record<string, boolean>>(() => {
@@ -133,18 +129,17 @@ const Friends = () => {
   } | null>(null);
 
   const [openingChatId, setOpeningChatId] = useState<string | null>(null);
-
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
-    if (tabCachedFriends && tabCachedFriends.length > 0) {
+    if (tabCachedFriends) {
       setFriends(tabCachedFriends);
       setLoading(false);
     }
   }, [tabCachedFriends]);
 
   useEffect(() => {
-    if (cachedFriends && cachedFriends.length > 0) {
+    if (cachedFriends) {
       setFriends(cachedFriends);
       setLoading(false);
     }
@@ -163,8 +158,8 @@ const Friends = () => {
       return;
     }
 
-    loadFriends(false);
     hasLoadedRef.current = true;
+    loadFriends(false);
   }, [user]);
 
   useEffect(() => {
@@ -180,8 +175,8 @@ const Friends = () => {
         if (data) {
           const states: Record<string, boolean> = {};
 
-          data.forEach(f => {
-            states[f.following_id] = true;
+          data.forEach((follow) => {
+            states[follow.following_id] = true;
           });
 
           setFollowingStates(states);
@@ -227,29 +222,18 @@ const Friends = () => {
     if (!user) return;
 
     try {
-      if (!silent) {
-        setLoading(true);
-      }
-
-      setError(null);
+      if (!silent) setLoading(true);
 
       const userFriends = await dataService.getFriends();
 
       setFriends(userFriends);
       saveFriendsToCache(userFriends);
-
       setCachedFriends(userFriends);
       cacheTabFriends(userFriends);
     } catch (error) {
       console.error('Error loading friends:', error);
 
       if (!silent && friendsStore.friends.length === 0 && navigator.onLine) {
-        const err = error instanceof Error
-          ? error
-          : new Error('Failed to load friends');
-
-        setError(err);
-
         toast({
           title: 'Error',
           description: 'Failed to load friends',
@@ -269,12 +253,14 @@ const Friends = () => {
 
       const users = await dataService.searchUsers(searchTerm);
 
-      const filteredUsers = users.filter(u =>
-        u.id !== user?.id &&
-        !friends.some(f =>
-          f.requester.id === u.id ||
-          f.addressee.id === u.id
-        )
+      const filteredUsers = users.filter(
+        (searchUser) =>
+          searchUser.id !== user?.id &&
+          !friends.some(
+            (friend) =>
+              friend.requester.id === searchUser.id ||
+              friend.addressee.id === searchUser.id
+          )
       );
 
       setSearchResults(filteredUsers);
@@ -302,8 +288,8 @@ const Friends = () => {
         description: 'Friend request sent!',
       });
 
-      setSearchResults(prev =>
-        prev.filter(u => u.id !== userId)
+      setSearchResults((previous) =>
+        previous.filter((searchUser) => searchUser.id !== userId)
       );
     } catch (error) {
       console.error('Error sending friend request:', error);
@@ -337,54 +323,23 @@ const Friends = () => {
     }
   };
 
-  const unfriendUser = async (friendId: string) => {
-    try {
-      await dataService.unfriend(friendId);
-
-      toast({
-        title: 'Success',
-        description: 'User unfriended',
-      });
-
-      loadFriends();
-    } catch (error) {
-      console.error('Error unfriending user:', error);
-
-      toast({
-        title: 'Error',
-        description: 'Failed to unfriend user',
-        variant: 'destructive',
-      });
-    }
-  };
-
   const handleFollowToggle = async (
     userId: string,
     currentlyFollowing: boolean
   ) => {
+    const newState = !currentlyFollowing;
+
+    setFollowingStates((previous) => {
+      const updated = { ...previous, [userId]: newState };
+
+      try {
+        localStorage.setItem('wizchat_follow_states', JSON.stringify(updated));
+      } catch {}
+
+      return updated;
+    });
+
     try {
-      if (typeof currentlyFollowing !== 'boolean') {
-        currentlyFollowing = false;
-      }
-
-      const newState = !currentlyFollowing;
-
-      setFollowingStates(prev => {
-        const updated = {
-          ...prev,
-          [userId]: newState,
-        };
-
-        try {
-          localStorage.setItem(
-            'wizchat_follow_states',
-            JSON.stringify(updated)
-          );
-        } catch {}
-
-        return updated;
-      });
-
       if (currentlyFollowing) {
         await ProfileService.unfollowUser(userId);
 
@@ -403,11 +358,8 @@ const Friends = () => {
     } catch (error) {
       console.error('Error toggling follow:', error);
 
-      setFollowingStates(prev => {
-        const reverted = {
-          ...prev,
-          [userId]: currentlyFollowing,
-        };
+      setFollowingStates((previous) => {
+        const reverted = { ...previous, [userId]: currentlyFollowing };
 
         try {
           localStorage.setItem(
@@ -452,11 +404,8 @@ const Friends = () => {
           await ProfileService.unfollowUser(friendUser.id);
         } catch {}
 
-        setFollowingStates(prev => {
-          const updated = {
-            ...prev,
-            [friendUser.id]: false,
-          };
+        setFollowingStates((previous) => {
+          const updated = { ...previous, [friendUser.id]: false };
 
           try {
             localStorage.setItem(
@@ -476,9 +425,7 @@ const Friends = () => {
 
       loadFriends();
 
-      window.dispatchEvent(
-        new CustomEvent('chatListUpdate')
-      );
+      window.dispatchEvent(new CustomEvent('chatListUpdate'));
     } catch (error) {
       console.error('Error removing friend:', error);
 
@@ -533,15 +480,19 @@ const Friends = () => {
   };
 
   const acceptedFriends = friends.filter(
-    f => f.status === 'accepted'
+    (friend) => friend.status === 'accepted'
   );
 
   const pendingRequests = friends.filter(
-    f => f.status === 'pending' && f.addressee.id === user?.id
+    (friend) =>
+      friend.status === 'pending' &&
+      friend.addressee.id === user?.id
   );
 
   const sentRequests = friends.filter(
-    f => f.status === 'pending' && f.requester.id === user?.id
+    (friend) =>
+      friend.status === 'pending' &&
+      friend.requester.id === user?.id
   );
 
   const getFriendUser = (friend: Friend) =>
@@ -551,18 +502,18 @@ const Friends = () => {
 
   const FriendAvatar = ({
     person,
-    size = 'large',
+    size = 'normal',
   }: {
     person: User;
-    size?: 'small' | 'large';
+    size?: 'small' | 'normal';
   }) => (
     <Avatar
       className={`shrink-0 ring-2 ring-primary/10 ${
-        size === 'large' ? 'h-14 w-14 sm:h-16 sm:w-16' : 'h-12 w-12'
+        size === 'normal' ? 'h-12 w-12 sm:h-13 sm:w-13' : 'h-10 w-10'
       }`}
     >
       <AvatarImage src={person.avatar} />
-      <AvatarFallback className="bg-primary/10 font-bold text-primary">
+      <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">
         {person.name?.charAt(0)?.toUpperCase() || '?'}
       </AvatarFallback>
     </Avatar>
@@ -577,16 +528,16 @@ const Friends = () => {
     title: string;
     description: string;
   }) => (
-    <div className="flex min-h-[280px] w-full flex-col items-center justify-center rounded-[1.75rem] border border-border/60 bg-card px-5 py-10 text-center shadow-sm sm:min-h-[320px]">
-      <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[1.7rem] bg-primary/10 text-primary">
-        <Icon className="h-9 w-9" strokeWidth={1.8} />
+    <div className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-2xl border border-border/60 bg-card px-5 py-8 text-center">
+      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <Icon className="h-7 w-7" strokeWidth={1.8} />
       </div>
 
-      <h3 className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+      <h3 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
         {title}
       </h3>
 
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>
     </div>
@@ -594,75 +545,63 @@ const Friends = () => {
 
   return (
     <Layout>
-      <main className="min-h-[calc(100dvh-4rem)] w-full overflow-x-hidden bg-background pb-8">
-        <div className="w-full px-3 pb-6 pt-4 sm:px-5 sm:pt-6 md:px-8 lg:px-10">
+      <main className="min-h-[calc(100dvh-4rem)] w-full overflow-x-hidden bg-background pb-6">
+        <div className="mx-auto w-full px-3 pb-5 pt-3 sm:px-5 sm:pt-4 lg:px-7">
 
-          {/* Premium Friends header */}
-          <section className="relative mb-5 w-full overflow-hidden rounded-[1.75rem] border border-border/60 bg-card shadow-sm">
-            <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-primary/5 blur-3xl" />
+          {/* Compact page header */}
+          <section className="relative mb-4 w-full overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+            <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
 
-            <div className="relative flex flex-col gap-5 p-4 sm:p-6 md:flex-row md:items-center md:justify-between md:p-7">
-              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.25rem] bg-primary text-primary-foreground shadow-lg shadow-primary/15 sm:h-16 sm:w-16">
-                  <Users className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2} />
+            <div className="relative flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:h-12 sm:w-12">
+                  <Users className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
+                  <div className="flex items-center gap-1.5">
+                    <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                       Friends
                     </h1>
-
-                    <Sparkles className="h-5 w-5 text-primary" />
+                    <Sparkles className="h-4 w-4 text-primary" />
                   </div>
-
-                  <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+                  <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                     Your people, your connections.
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 md:w-auto md:min-w-[300px]">
-                <div className="rounded-2xl border border-border/50 bg-background/70 px-3 py-3 text-center backdrop-blur-xl">
-                  <p className="text-xl font-black tabular-nums text-foreground sm:text-2xl">
-                    {acceptedFriends.length}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
-                    Friends
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-border/50 bg-background/70 px-3 py-3 text-center backdrop-blur-xl">
-                  <p className="text-xl font-black tabular-nums text-foreground sm:text-2xl">
-                    {pendingRequests.length}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
-                    Requests
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-border/50 bg-background/70 px-3 py-3 text-center backdrop-blur-xl">
-                  <p className="text-xl font-black tabular-nums text-foreground sm:text-2xl">
-                    {sentRequests.length}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
-                    Sent
-                  </p>
-                </div>
+              <div className="grid grid-cols-3 gap-2 sm:w-[270px]">
+                {[
+                  { label: 'Friends', value: acceptedFriends.length },
+                  { label: 'Requests', value: pendingRequests.length },
+                  { label: 'Sent', value: sentRequests.length },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-xl border border-border/50 bg-background/70 px-2 py-2 text-center"
+                  >
+                    <p className="text-lg font-extrabold tabular-nums text-foreground sm:text-xl">
+                      {item.value}
+                    </p>
+                    <p className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
+                      {item.label}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* Search */}
-            <div className="relative border-t border-border/50 bg-background/40 p-3 sm:p-4 md:px-6">
+            {/* Compact search */}
+            <div className="border-t border-border/50 bg-background/40 px-3 py-2.5 sm:px-4">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                 <Input
-                  placeholder="Find people by name or username..."
+                  placeholder="Search people by name or username..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="h-12 w-full rounded-2xl border-border/60 bg-background pl-12 pr-11 text-sm shadow-sm transition-all placeholder:text-muted-foreground/80 focus-visible:ring-2 focus-visible:ring-primary/30 sm:h-14 sm:text-base"
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  className="h-10 rounded-xl border-border/60 bg-background pl-10 pr-10 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-primary/25"
                 />
 
                 {searchTerm && (
@@ -673,7 +612,7 @@ const Friends = () => {
                       setSearchResults([]);
                     }}
                     aria-label="Clear search"
-                    className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -681,8 +620,8 @@ const Friends = () => {
               </div>
 
               {isOffline && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted/70 px-3 py-2 text-xs font-medium text-muted-foreground">
-                  <WifiOff className="h-4 w-4 shrink-0" />
+                <div className="mt-2 flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground">
+                  <WifiOff className="h-3.5 w-3.5 shrink-0" />
                   You're offline. Your saved friends are still available.
                 </div>
               )}
@@ -691,30 +630,30 @@ const Friends = () => {
 
           {/* Search results */}
           {searchTerm.trim() && (
-            <section className="mb-5 w-full rounded-[1.5rem] border border-border/60 bg-card p-3 shadow-sm sm:p-5">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-base font-extrabold text-foreground sm:text-lg">
+            <section className="mb-4 w-full rounded-2xl border border-border/60 bg-card p-3 shadow-sm sm:p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground sm:text-base">
                     Search results
                   </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                  <p className="text-xs text-muted-foreground">
                     People you can connect with
                   </p>
                 </div>
 
                 {searchLoading && (
-                  <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-primary" />
+                  <RefreshCw className="h-4 w-4 animate-spin text-primary" />
                 )}
               </div>
 
               {searchLoading && searchResults.length === 0 ? (
-                <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {[1, 2, 3].map(index => (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {[1, 2, 3].map((index) => (
                     <div
                       key={index}
-                      className="flex items-center gap-3 rounded-2xl border border-border/50 p-3"
+                      className="flex items-center gap-3 rounded-xl border border-border/50 p-3"
                     >
-                      <Skeleton className="h-12 w-12 rounded-full" />
+                      <Skeleton className="h-10 w-10 rounded-full" />
                       <div className="flex-1 space-y-2">
                         <Skeleton className="h-3.5 w-28" />
                         <Skeleton className="h-3 w-20" />
@@ -723,19 +662,19 @@ const Friends = () => {
                   ))}
                 </div>
               ) : searchResults.length > 0 ? (
-                <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {searchResults.map(searchUser => (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {searchResults.map((searchUser) => (
                     <div
                       key={searchUser.id}
-                      className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-background/70 p-3 transition-colors hover:bg-muted/40"
+                      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border/60 bg-background/60 p-2.5 transition-colors hover:bg-muted/40"
                     >
                       <Link
                         to={`/profile/${searchUser.username}`}
                         className="shrink-0"
                       >
-                        <Avatar className="h-12 w-12 ring-2 ring-primary/10">
+                        <Avatar className="h-10 w-10 ring-1 ring-primary/10">
                           <AvatarImage src={searchUser.avatar} />
-                          <AvatarFallback className="bg-primary/10 font-bold text-primary">
+                          <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">
                             {searchUser.name.charAt(0)}
                           </AvatarFallback>
                         </Avatar>
@@ -746,11 +685,10 @@ const Friends = () => {
                           <h3 className="flex items-center truncate text-sm font-bold text-foreground hover:text-primary">
                             <span className="truncate">{searchUser.name}</span>
                             {(searchUser as any)?.is_verified && (
-                              <VerifiedBadge size={15} className="ml-1 shrink-0" />
+                              <VerifiedBadge size={14} className="ml-1 shrink-0" />
                             )}
                           </h3>
                         </Link>
-
                         <p className="truncate text-xs text-muted-foreground">
                           @{searchUser.username}
                         </p>
@@ -759,21 +697,21 @@ const Friends = () => {
                       <Button
                         onClick={() => sendFriendRequest(searchUser.id)}
                         size="sm"
-                        className="h-9 shrink-0 rounded-full px-3 text-xs font-bold shadow-sm"
+                        className="h-8 shrink-0 rounded-full px-3 text-xs font-bold"
                       >
-                        <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                        <UserPlus className="mr-1 h-3.5 w-3.5" />
                         Add
                       </Button>
                     </div>
                   ))}
                 </div>
               ) : !searchLoading ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl bg-muted/40 px-4 py-8 text-center">
-                  <Search className="mb-3 h-8 w-8 text-muted-foreground" />
-                  <p className="font-semibold text-foreground">
+                <div className="rounded-xl bg-muted/40 px-4 py-6 text-center">
+                  <Search className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+                  <p className="text-sm font-semibold text-foreground">
                     No people found
                   </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Try another name or username.
                   </p>
                 </div>
@@ -781,40 +719,39 @@ const Friends = () => {
             </section>
           )}
 
-          {/* Main friends tabs */}
+          {/* Main tabs */}
           <Tabs defaultValue="friends" className="w-full">
-
-            <div className="mb-5 w-full rounded-2xl border border-border/60 bg-muted/40 p-1.5 shadow-sm">
+            <div className="mb-4 w-full rounded-xl border border-border/60 bg-muted/40 p-1">
               <TabsList className="grid h-auto w-full grid-cols-3 gap-1 bg-transparent p-0">
                 <TabsTrigger
                   value="friends"
-                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:text-sm"
+                  className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-sm"
                 >
-                  <Users className="h-4 w-4 shrink-0" />
-                  <span>Friends</span>
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums data-[state=active]:bg-primary/10 sm:text-xs">
+                  <Users className="h-4 w-4" />
+                  Friends
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
                     {acceptedFriends.length}
                   </span>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="pending"
-                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:text-sm"
+                  className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-sm"
                 >
-                  <Clock className="h-4 w-4 shrink-0" />
-                  <span>Requests</span>
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums sm:text-xs">
+                  <Clock className="h-4 w-4" />
+                  Requests
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
                     {pendingRequests.length}
                   </span>
                 </TabsTrigger>
 
                 <TabsTrigger
                   value="sent"
-                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:gap-2 sm:text-sm"
+                  className="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-muted-foreground transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-sm"
                 >
-                  <UserPlus className="h-4 w-4 shrink-0" />
-                  <span>Sent</span>
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums sm:text-xs">
+                  <UserPlus className="h-4 w-4" />
+                  Sent
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
                     {sentRequests.length}
                   </span>
                 </TabsTrigger>
@@ -825,10 +762,10 @@ const Friends = () => {
             <TabsContent value="friends" className="mt-0 w-full space-y-3">
               <div className="flex items-center justify-between gap-3 px-1">
                 <div>
-                  <h2 className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                  <h2 className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                     Your friends
                   </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                  <p className="text-xs text-muted-foreground">
                     Stay connected with your people.
                   </p>
                 </div>
@@ -839,38 +776,40 @@ const Friends = () => {
                   onClick={() => loadFriends()}
                   disabled={loading}
                   aria-label="Refresh friends"
-                  className="h-10 w-10 shrink-0 rounded-full bg-muted/60 hover:bg-muted"
+                  className="h-9 w-9 shrink-0 rounded-xl border border-border/60 bg-card text-muted-foreground hover:bg-muted hover:text-primary"
                 >
-                  <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
+                  />
                 </Button>
               </div>
 
               {loading && !isOffline ? (
-                <div className="grid w-full grid-cols-1 gap-3 xl:grid-cols-2">
-                  {[...Array(6)].map((_, i) => (
+                <div className="grid w-full grid-cols-1 gap-2.5 xl:grid-cols-2">
+                  {[...Array(6)].map((_, index) => (
                     <div
-                      key={i}
-                      className="flex items-center gap-3 rounded-[1.4rem] border border-border/60 bg-card p-3.5 shadow-sm sm:p-4"
+                      key={index}
+                      className="flex items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
                     >
-                      <Skeleton className="h-14 w-14 shrink-0 rounded-full sm:h-16 sm:w-16" />
+                      <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
                       <div className="min-w-0 flex-1 space-y-2">
-                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3.5 w-32" />
                         <Skeleton className="h-3 w-24" />
                       </div>
-                      <Skeleton className="h-9 w-9 rounded-xl" />
+                      <Skeleton className="h-8 w-8 rounded-xl" />
                     </div>
                   ))}
                 </div>
               ) : acceptedFriends.length > 0 ? (
-                <div className="grid w-full grid-cols-1 gap-3 xl:grid-cols-2">
-                  {acceptedFriends.map(friend => {
+                <div className="grid w-full grid-cols-1 gap-2.5 xl:grid-cols-2">
+                  {acceptedFriends.map((friend) => {
                     const friendUser = getFriendUser(friend);
                     const isFollowing = Boolean(followingStates[friendUser.id]);
 
                     return (
                       <article
                         key={friend.id}
-                        className="group flex min-w-0 items-center gap-3 rounded-[1.4rem] border border-border/60 bg-card p-3 shadow-sm transition-all duration-200 hover:border-primary/25 hover:shadow-md sm:gap-4 sm:p-4"
+                        className="group flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card p-3 transition-all duration-200 hover:border-primary/25 hover:shadow-sm sm:gap-3.5"
                       >
                         <Link
                           to={`/profile/${friendUser.username}`}
@@ -885,63 +824,71 @@ const Friends = () => {
                             to={`/profile/${friendUser.username}`}
                             className="block"
                           >
-                            <h3 className="flex items-center truncate text-sm font-extrabold text-foreground transition-colors group-hover:text-primary sm:text-base">
+                            <h3 className="flex items-center truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
                               <span className="truncate">{friendUser.name}</span>
                               {(friendUser as any)?.is_verified && (
                                 <VerifiedBadge
-                                  size={16}
+                                  size={14}
                                   className="ml-1 shrink-0"
                                 />
                               )}
                             </h3>
                           </Link>
 
-                          <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground sm:text-sm">
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             @{friendUser.username}
                           </p>
 
-                          <div className="mt-2 flex items-center gap-1.5">
+                          <div className="mt-1.5 flex items-center gap-1.5">
                             <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                            <span className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
+                            <span className="text-[10px] font-medium text-muted-foreground">
                               WizChat friend
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                        {/* Compact native-style actions */}
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <Button
-                            variant={isFollowing ? 'secondary' : 'default'}
+                            type="button"
+                            variant="secondary"
                             size="sm"
                             onClick={() =>
                               handleFollowToggle(friendUser.id, isFollowing)
                             }
-                            className={`h-9 rounded-full px-2.5 text-[11px] font-bold shadow-none sm:px-3 sm:text-xs ${
+                            aria-label={
                               isFollowing
-                                ? 'bg-primary/10 text-primary hover:bg-primary/20'
+                                ? `Unfollow ${friendUser.name}`
+                                : `Follow ${friendUser.name}`
+                            }
+                            className={`h-8 rounded-full px-2.5 text-[11px] font-bold shadow-none transition-all sm:h-9 sm:px-3 sm:text-xs ${
+                              isFollowing
+                                ? 'border border-primary/15 bg-primary/10 text-primary hover:bg-primary/15'
                                 : 'bg-primary text-primary-foreground hover:bg-primary/90'
                             }`}
                           >
                             {isFollowing ? (
-                              <UserCheck className="mr-1 h-3.5 w-3.5" />
+                              <>
+                                <UserCheck className="mr-1 h-3.5 w-3.5" />
+                                Following
+                              </>
                             ) : (
-                              <UserPlus className="mr-1 h-3.5 w-3.5" />
+                              <>
+                                <UserPlus className="mr-1 h-3.5 w-3.5" />
+                                Follow
+                              </>
                             )}
-                            <span className="hidden xs:inline">
-                              {isFollowing ? 'Following' : 'Follow'}
-                            </span>
-                            <span className="xs:hidden">
-                              {isFollowing ? 'Following' : 'Follow'}
-                            </span>
                           </Button>
 
                           <Button
-                            variant="outline"
+                            type="button"
+                            variant="secondary"
                             size="icon"
                             onClick={() => openChat(friendUser)}
                             disabled={openingChatId === friendUser.id}
                             aria-label={`Message ${friendUser.name}`}
                             title="Message"
-                            className="h-9 w-9 shrink-0 rounded-xl border-primary/20 bg-primary/10 text-primary shadow-none hover:bg-primary/20"
+                            className="h-8 w-8 shrink-0 rounded-xl border border-primary/15 bg-primary/10 text-primary shadow-none hover:bg-primary/15 sm:h-9 sm:w-9"
                           >
                             {openingChatId === friendUser.id ? (
                               <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
@@ -951,6 +898,7 @@ const Friends = () => {
                           </Button>
 
                           <Button
+                            type="button"
                             variant="ghost"
                             size="icon"
                             onClick={() =>
@@ -961,7 +909,7 @@ const Friends = () => {
                             }
                             aria-label={`Remove ${friendUser.name}`}
                             title="Remove friend"
-                            className="h-9 w-9 shrink-0 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                            className="h-8 w-8 shrink-0 rounded-xl border border-destructive/10 bg-destructive/5 text-destructive shadow-none hover:bg-destructive hover:text-destructive-foreground sm:h-9 sm:w-9"
                           >
                             <UserMinus className="h-4 w-4" />
                           </Button>
@@ -986,20 +934,20 @@ const Friends = () => {
             {/* Incoming friend requests */}
             <TabsContent value="pending" className="mt-0 w-full space-y-3">
               <div className="px-1">
-                <h2 className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                <h2 className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                   Friend requests
                 </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                <p className="text-xs text-muted-foreground">
                   People who want to connect with you.
                 </p>
               </div>
 
               {pendingRequests.length > 0 ? (
-                <div className="grid w-full grid-cols-1 gap-3 xl:grid-cols-2">
-                  {pendingRequests.map(request => (
+                <div className="grid w-full grid-cols-1 gap-2.5 xl:grid-cols-2">
+                  {pendingRequests.map((request) => (
                     <article
                       key={request.id}
-                      className="flex min-w-0 items-center gap-3 rounded-[1.4rem] border border-border/60 bg-card p-3.5 shadow-sm sm:gap-4 sm:p-4"
+                      className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
                     >
                       <Link
                         to={`/profile/${request.requester.username}`}
@@ -1010,23 +958,23 @@ const Friends = () => {
 
                       <div className="min-w-0 flex-1">
                         <Link to={`/profile/${request.requester.username}`}>
-                          <h3 className="flex items-center truncate text-sm font-extrabold text-foreground hover:text-primary sm:text-base">
+                          <h3 className="flex items-center truncate text-sm font-bold text-foreground hover:text-primary">
                             <span className="truncate">
                               {request.requester.name}
                             </span>
                             {(request.requester as any)?.is_verified && (
-                              <VerifiedBadge size={16} className="ml-1 shrink-0" />
+                              <VerifiedBadge size={14} className="ml-1 shrink-0" />
                             )}
                           </h3>
                         </Link>
 
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           @{request.requester.username}
                         </p>
 
                         <Badge
                           variant="secondary"
-                          className="mt-2 rounded-full border-0 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary"
+                          className="mt-1.5 rounded-full border-0 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
                         >
                           <Clock className="mr-1 h-3 w-3" />
                           Waiting for you
@@ -1037,7 +985,7 @@ const Friends = () => {
                         <Button
                           onClick={() => acceptFriendRequest(request.id)}
                           size="sm"
-                          className="h-9 rounded-full px-3 text-xs font-bold"
+                          className="h-8 rounded-full px-3 text-xs font-bold sm:h-9"
                         >
                           <Check className="mr-1 h-3.5 w-3.5" />
                           Accept
@@ -1048,7 +996,8 @@ const Friends = () => {
                           size="icon"
                           disabled
                           aria-label="Decline request unavailable"
-                          className="h-9 w-9 rounded-xl border-border/60 text-muted-foreground"
+                          title="Decline unavailable"
+                          className="h-8 w-8 rounded-xl border-border/60 text-muted-foreground sm:h-9 sm:w-9"
                         >
                           <X className="h-4 w-4" />
                         </Button>
@@ -1058,7 +1007,7 @@ const Friends = () => {
                 </div>
               ) : (
                 <EmptyState
-                  icon={UserRoundCheck}
+                  icon={Users}
                   title="No pending requests"
                   description="You're all caught up. New friend requests will show up here."
                 />
@@ -1068,20 +1017,20 @@ const Friends = () => {
             {/* Sent friend requests */}
             <TabsContent value="sent" className="mt-0 w-full space-y-3">
               <div className="px-1">
-                <h2 className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                <h2 className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                   Sent requests
                 </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                <p className="text-xs text-muted-foreground">
                   Requests you've sent to other people.
                 </p>
               </div>
 
               {sentRequests.length > 0 ? (
-                <div className="grid w-full grid-cols-1 gap-3 xl:grid-cols-2">
-                  {sentRequests.map(request => (
+                <div className="grid w-full grid-cols-1 gap-2.5 xl:grid-cols-2">
+                  {sentRequests.map((request) => (
                     <article
                       key={request.id}
-                      className="flex min-w-0 items-center gap-3 rounded-[1.4rem] border border-border/60 bg-card p-3.5 shadow-sm sm:gap-4 sm:p-4"
+                      className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
                     >
                       <Link
                         to={`/profile/${request.addressee.username}`}
@@ -1092,29 +1041,29 @@ const Friends = () => {
 
                       <div className="min-w-0 flex-1">
                         <Link to={`/profile/${request.addressee.username}`}>
-                          <h3 className="flex items-center truncate text-sm font-extrabold text-foreground hover:text-primary sm:text-base">
+                          <h3 className="flex items-center truncate text-sm font-bold text-foreground hover:text-primary">
                             <span className="truncate">
                               {request.addressee.name}
                             </span>
                             {(request.addressee as any)?.is_verified && (
-                              <VerifiedBadge size={16} className="ml-1 shrink-0" />
+                              <VerifiedBadge size={14} className="ml-1 shrink-0" />
                             )}
                           </h3>
                         </Link>
 
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           @{request.addressee.username}
                         </p>
 
-                        <div className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
-                          <Clock className="h-3.5 w-3.5" />
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+                          <Clock className="h-3 w-3" />
                           Awaiting response
                         </div>
                       </div>
 
                       <Badge
                         variant="secondary"
-                        className="shrink-0 rounded-full border-0 bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground"
+                        className="shrink-0 rounded-full border-0 bg-muted px-2.5 py-1 text-[10px] font-bold text-muted-foreground"
                       >
                         Pending
                       </Badge>
@@ -1133,7 +1082,6 @@ const Friends = () => {
         </div>
       </main>
 
-      {/* Existing remove-friend confirmation */}
       <ConfirmationDialog
         open={!!confirmRemove}
         onOpenChange={(open) => !open && setConfirmRemove(null)}
