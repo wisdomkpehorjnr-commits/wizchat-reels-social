@@ -1,3 +1,7 @@
+- [ ] Unify Topics discovery with the app's native, theme-aware card and control design.
+- [ ] Redesign topic room header, composer, feed cards and comments with the same visual system.
+- [ ] Redesign Friends discovery, lists, requests and controls while preserving offline caching.
+- [ ] Verify all three screens on mobile and desktop across light, dark, Ultra and Ghana Pride themes.
 - [x] Preserve Streak story sharpness and link shared stories back to the original feed post; verified full-resolution PNG upload and View more returning to the source post.
 - [x] Keep extra-photo counts white in every theme and verify multi-photo posts appear immediately; verified a real six-photo post without refreshing and white +4 across all four themes, then removed test records.
 - [x] Finish Streak refinements and repair the missing post content build error; verified identical mobile card dimensions, expandable descriptions, tiny Wizchat branding, one backdrop, screenshot download and shared-story playback (test story removed).
