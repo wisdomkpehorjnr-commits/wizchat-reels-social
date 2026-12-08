@@ -109,52 +109,28 @@ type Identity = {
 
 const IDENTITIES: Identity[] = [
   {
-    surface: 'bg-emerald-500/10 dark:bg-emerald-400/12',
-    glyph: 'text-emerald-600 dark:text-emerald-400',
-    glow: 'bg-emerald-500/15 dark:bg-emerald-400/15',
-    pulse: 'bg-emerald-500',
+    surface: 'bg-primary/10',
+    glyph: 'text-primary',
+    glow: 'bg-primary/15',
+    pulse: 'bg-primary',
   },
   {
-    surface: 'bg-teal-500/10 dark:bg-teal-400/12',
-    glyph: 'text-teal-600 dark:text-teal-400',
-    glow: 'bg-teal-500/15 dark:bg-teal-400/15',
-    pulse: 'bg-teal-500',
+    surface: 'bg-accent/70',
+    glyph: 'text-accent-foreground',
+    glow: 'bg-accent/35',
+    pulse: 'bg-primary',
   },
   {
-    surface: 'bg-cyan-500/10 dark:bg-cyan-400/12',
-    glyph: 'text-cyan-600 dark:text-cyan-400',
-    glow: 'bg-cyan-500/15 dark:bg-cyan-400/15',
-    pulse: 'bg-cyan-500',
+    surface: 'bg-secondary',
+    glyph: 'text-secondary-foreground',
+    glow: 'bg-secondary/70',
+    pulse: 'bg-primary',
   },
   {
-    surface: 'bg-sky-500/10 dark:bg-sky-400/12',
-    glyph: 'text-sky-600 dark:text-sky-400',
-    glow: 'bg-sky-500/15 dark:bg-sky-400/15',
-    pulse: 'bg-sky-500',
-  },
-  {
-    surface: 'bg-indigo-500/10 dark:bg-indigo-400/12',
-    glyph: 'text-indigo-600 dark:text-indigo-400',
-    glow: 'bg-indigo-500/15 dark:bg-indigo-400/15',
-    pulse: 'bg-indigo-500',
-  },
-  {
-    surface: 'bg-violet-500/10 dark:bg-violet-400/12',
-    glyph: 'text-violet-600 dark:text-violet-400',
-    glow: 'bg-violet-500/15 dark:bg-violet-400/15',
-    pulse: 'bg-violet-500',
-  },
-  {
-    surface: 'bg-amber-500/10 dark:bg-amber-400/12',
-    glyph: 'text-amber-600 dark:text-amber-400',
-    glow: 'bg-amber-500/15 dark:bg-amber-400/15',
-    pulse: 'bg-amber-500',
-  },
-  {
-    surface: 'bg-rose-500/10 dark:bg-rose-400/12',
-    glyph: 'text-rose-600 dark:text-rose-400',
-    glow: 'bg-rose-500/15 dark:bg-rose-400/15',
-    pulse: 'bg-rose-500',
+    surface: 'bg-muted',
+    glyph: 'text-foreground',
+    glow: 'bg-muted',
+    pulse: 'bg-primary',
   },
 ];
 
@@ -596,7 +572,7 @@ const Topics = () => {
       `}</style>
 
       <main
-        className="min-h-[100dvh] w-full bg-background text-foreground antialiased"
+        className="social-page"
         style={{
           WebkitTapHighlightColor: 'transparent',
           paddingBottom: 'calc(6.5rem + env(safe-area-inset-bottom, 0px))',
@@ -604,10 +580,8 @@ const Topics = () => {
       >
         {/* ---------------- Condensing native app bar ---------------- */}
         <div
-          className={`sticky top-0 z-30 bg-background/80 backdrop-blur-2xl transition-[box-shadow,border-color] duration-300 ${
-            condensed
-              ? 'border-b border-border/60 shadow-[0_4px_20px_-12px_rgba(0,0,0,0.35)]'
-              : 'border-b border-transparent'
+          className={`social-appbar sticky top-16 z-30 transition-[box-shadow,border-color] duration-300 ${
+            condensed ? 'shadow-sm' : 'border-b-transparent'
           }`}
           style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         >
@@ -637,7 +611,7 @@ const Topics = () => {
 
               <div className="flex shrink-0 items-center gap-2">
                 {isOffline && (
-                  <span className="flex h-8 items-center gap-1.5 rounded-full bg-amber-500/12 px-2.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                  <span className="flex h-8 items-center gap-1.5 rounded-full bg-muted px-2.5 text-[11px] font-bold text-muted-foreground">
                     <WifiOff className="h-3.5 w-3.5" />
                     Offline
                   </span>
@@ -648,7 +622,7 @@ const Topics = () => {
                   onClick={handleRefresh}
                   disabled={isOffline || refreshing}
                   aria-label="Refresh communities"
-                  className="wiz-press flex h-10 w-10 touch-manipulation items-center justify-center rounded-full bg-muted/80 text-foreground/70 disabled:opacity-40"
+                  className="social-icon-button"
                 >
                   <RefreshCw
                     className={`h-[18px] w-[18px] ${refreshing ? 'animate-spin' : ''}`}
@@ -658,7 +632,7 @@ const Topics = () => {
             </header>
 
             {/* Search */}
-            <div className="relative flex h-11 items-center rounded-2xl bg-muted/70 transition-[background-color,box-shadow] duration-200 focus-within:bg-muted focus-within:ring-2 focus-within:ring-primary/25">
+            <div className="social-search relative flex h-11 items-center rounded-2xl">
               <Search className="pointer-events-none absolute left-3.5 h-[17px] w-[17px] text-muted-foreground" />
 
               <input
@@ -736,9 +710,9 @@ const Topics = () => {
         <div className="mx-auto w-full max-w-3xl px-4 pt-3">
           {/* Offline notice */}
           {isOffline && (
-            <div className="wiz-rise mb-4 flex items-start gap-2.5 rounded-2xl bg-amber-500/10 p-3.5">
-              <WifiOff className="mt-px h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <p className="text-[13px] font-medium leading-snug text-amber-700 dark:text-amber-300">
+            <div className="social-enter social-surface mb-4 flex items-start gap-2.5 rounded-2xl p-3.5">
+              <WifiOff className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
+              <p className="text-[13px] font-medium leading-snug text-muted-foreground">
                 You're offline. Saved communities stay available and everything
                 syncs when you reconnect.
               </p>
@@ -787,7 +761,7 @@ const Topics = () => {
                         animationDelay: `${Math.min(index, 6) * 55}ms`,
                         scrollSnapAlign: 'start',
                       }}
-                      className="wiz-rise wiz-press relative flex w-[248px] shrink-0 cursor-pointer touch-manipulation select-none flex-col overflow-hidden rounded-3xl border border-border/60 bg-card p-4"
+                      className="social-enter social-press social-surface relative flex w-[248px] shrink-0 cursor-pointer select-none flex-col overflow-hidden rounded-3xl p-4 hover:border-primary/25"
                     >
                       <span
                         aria-hidden
@@ -885,7 +859,7 @@ const Topics = () => {
               ))}
             </div>
           ) : visibleRooms.length === 0 ? (
-            <div className="wiz-rise flex min-h-[44vh] flex-col items-center justify-center rounded-3xl border border-border/60 bg-card px-6 py-10 text-center">
+            <div className="social-enter social-surface flex min-h-[44vh] flex-col items-center justify-center rounded-3xl px-6 py-10 text-center">
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10">
                 {searchTerm ? (
                   <Search className="h-7 w-7 text-primary" />
@@ -964,7 +938,7 @@ const Topics = () => {
                       }
                     }}
                     style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-                    className="wiz-rise wiz-press flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl border border-border/60 bg-card p-3 active:bg-muted/40"
+                    className="social-enter social-press social-surface flex cursor-pointer select-none items-center gap-3 rounded-2xl p-3 hover:border-primary/25 hover:bg-card/80"
                   >
                     <div
                       className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl ${identity.surface}`}
@@ -1045,9 +1019,9 @@ const Topics = () => {
           )}
 
           {error && (
-            <div className="wiz-rise mt-4 flex items-start gap-2.5 rounded-2xl bg-destructive/10 p-3.5">
-              <AlertCircle className="mt-px h-4 w-4 shrink-0 text-destructive" />
-              <p className="text-[13px] font-medium leading-snug text-destructive">
+            <div className="social-enter social-surface mt-4 flex items-start gap-2.5 rounded-2xl p-3.5">
+              <AlertCircle className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
+              <p className="text-[13px] font-medium leading-snug text-muted-foreground">
                 Couldn't refresh communities. Your saved rooms are still available.
               </p>
             </div>

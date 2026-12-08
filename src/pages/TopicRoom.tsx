@@ -24,6 +24,7 @@ import {
   Film,
 } from "lucide-react";
 import RoomPostCard from "@/components/RoomPostCard";
+import SmartAvatar from "@/components/SmartAvatar";
 import { MediaService } from "@/services/mediaService";
 
 interface PostType {
@@ -52,7 +53,7 @@ const TopicRoom = () => {
   const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
   const [uploading, setUploading] = useState(false);
   const [roomName, setRoomName] = useState("");
-  const [showFlash, setShowFlash] = useState(false);
+  const [roomDescription, setRoomDescription] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -171,16 +172,19 @@ const TopicRoom = () => {
   const loadRoom = async () => {
     const { data } = await supabase
       .from("topic_rooms")
-      .select("name")
+      .select("name, description")
       .eq("id", roomId)
       .maybeSingle();
 
-    if (data) setRoomName(data.name);
+    if (data) {
+      setRoomName(data.name);
+      setRoomDescription(data.description || "");
+    }
   };
 
   const CACHE_KEY = `topic_room_posts_${roomId}`;
 
-  const loadPosts = async () => {
+  const loadPosts = async (announce = false) => {
     setRefreshing(true);
     setLoadingPosts(true);
 
@@ -264,10 +268,10 @@ const TopicRoom = () => {
         } catch {}
       }
 
-      if (!error) {
+      if (announce && !error) {
         toast({
-          title: "Refreshed",
-          description: "Room feed is up to date",
+          title: "You're up to date",
+          description: "The latest room posts are here",
         });
       }
     } catch (err: any) {
@@ -354,11 +358,6 @@ const TopicRoom = () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }, 10);
 
-      setTimeout(() => {
-        setShowFlash(true);
-        setTimeout(() => setShowFlash(false), 200);
-      }, 50);
-
       if (user?.id && roomId) {
         const { error: participantError } = await supabase
           .from("room_participants")
@@ -435,8 +434,8 @@ const TopicRoom = () => {
 
       setTimeout(() => {
         toast({
-          title: "Success! 🎉",
-          description: "Post created successfully",
+          title: "Post shared",
+          description: "Your post is now live in this room",
         });
       }, 500);
     } catch (error) {
@@ -455,180 +454,174 @@ const TopicRoom = () => {
 
   return (
     <Layout>
-      <div className="relative min-h-full w-full overflow-x-hidden">
-        {showFlash && (
-          <div className="pointer-events-none fixed inset-0 z-[60] bg-primary/10 animate-in fade-in-0 duration-200" />
-        )}
-
-        <main className="mx-auto w-full max-w-none px-3 pb-28 pt-3 sm:px-5 sm:pt-5 lg:px-8">
-          <div className="mx-auto w-full max-w-6xl space-y-5 sm:space-y-6">
-            {/* Room top bar */}
-            <header className="relative overflow-hidden rounded-[1.7rem] border border-border/60 bg-card/85 p-4 shadow-sm backdrop-blur-xl sm:rounded-[2rem] sm:p-6 lg:p-7">
-              <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-primary/10 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-24 left-1/3 h-44 w-44 rounded-full bg-primary/5 blur-3xl" />
-
-              <div className="relative flex items-center justify-between gap-3">
-                <Button
+      <div className="social-page relative overflow-x-hidden">
+        <main className="mx-auto w-full max-w-2xl px-3 pb-28 pt-3 sm:px-5 sm:pt-4">
+          <div className="mx-auto w-full space-y-4 sm:space-y-5">
+            {/* Compact native room bar */}
+            <header className="social-appbar sticky top-16 z-30 -mx-3 rounded-b-[24px] px-3 py-2.5 sm:-mx-5 sm:px-5">
+              <div className="flex items-center gap-2">
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   onClick={() => navigate("/topics")}
                   aria-label="Back to topic rooms"
-                  className="h-11 w-11 shrink-0 rounded-2xl bg-muted/70 text-foreground hover:bg-muted"
+                  className="social-icon-button border-0 bg-transparent"
                 >
-                  <ArrowLeft className="h-5 w-5" />
-                </Button>
+                  <ArrowLeft className="h-5 w-5" strokeWidth={2.4} />
+                </button>
 
-                <div className="flex min-w-0 flex-1 items-center justify-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary sm:h-12 sm:w-12">
-                    <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6" />
-                  </div>
-
-                  <div className="min-w-0 text-center">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary sm:text-xs">
-                      WizChat community
-                    </p>
-                    <h1 className="truncate text-lg font-extrabold tracking-tight text-foreground sm:text-2xl">
-                      {roomName || "Topic Room"}
-                    </h1>
-                    <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                      A place to share and connect
-                    </p>
-                  </div>
+                <div className="min-w-0 flex-1 text-center">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary">
+                    Community room
+                  </p>
+                  <h1 className="truncate text-[18px] font-extrabold tracking-tight text-foreground sm:text-xl">
+                    {roomName || "Topic Room"}
+                  </h1>
                 </div>
 
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={loadPosts}
+                  onClick={() => loadPosts(true)}
                   disabled={refreshing}
                   aria-label="Refresh room"
-                  className="h-11 w-11 shrink-0 rounded-2xl bg-muted/70 text-foreground hover:bg-muted"
+                  className="social-icon-button border-0 bg-transparent"
                 >
                   <RefreshCw
-                    className={`h-5 w-5 ${refreshing ? "animate-spin" : ""}`}
+                    className={`h-[18px] w-[18px] ${refreshing ? "animate-spin" : ""}`}
                   />
-                </Button>
-              </div>
-
-              <div className="relative mt-5 flex items-center justify-center gap-2 rounded-2xl bg-primary/[0.07] px-4 py-3 text-center">
-                <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-                <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                  Share your thoughts and join the conversation
-                </p>
+                </button>
               </div>
             </header>
 
-            {/* Create post composer */}
-            <section className="overflow-hidden rounded-[1.7rem] border border-border/60 bg-card shadow-sm sm:rounded-[2rem]">
-              <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    <Plus className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-extrabold text-foreground sm:text-lg">
-                      Create a post
-                    </h2>
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Start a conversation in this room
-                    </p>
-                  </div>
+            {/* Room identity */}
+            <section className="social-hero social-enter relative overflow-hidden rounded-[26px] p-4 sm:p-5">
+              <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+              <div className="relative flex items-center gap-3.5">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] bg-primary text-primary-foreground shadow-sm">
+                  <MessageCircle className="h-6 w-6" strokeWidth={2.3} />
                 </div>
-
-                {!composerExpanded && !mediaPreview && (
-                  <span className="rounded-full bg-primary/10 px-3 py-1.5 text-[10px] font-bold text-primary sm:text-xs">
-                    COMMUNITY
-                  </span>
-                )}
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-[17px] font-extrabold tracking-tight text-foreground">
+                    {roomName || "Topic Room"}
+                  </h2>
+                  <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+                    {roomDescription || "Share ideas, photos and videos with this community."}
+                  </p>
+                </div>
+                <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-background/60 px-3 py-1.5 text-[11px] font-bold text-muted-foreground sm:flex">
+                  <Users className="h-3.5 w-3.5" />
+                  {posts.length} {posts.length === 1 ? "post" : "posts"}
+                </span>
               </div>
+            </section>
 
-              <div className="px-4 pb-4 sm:px-6 sm:pb-6">
-                <div
-                  className={`rounded-2xl border border-border/70 bg-muted/35 transition-all duration-200 ${
-                    composerExpanded || content || mediaPreview
-                      ? "rounded-[1.5rem]"
-                      : "rounded-full"
-                  }`}
+            {/* Home-style post composer */}
+            <section id="room-composer" className="social-surface social-enter overflow-hidden rounded-2xl">
+              {!composerExpanded && !content && !mediaPreview ? (
+                <button
+                  type="button"
+                  onClick={() => setComposerExpanded(true)}
+                  aria-label="Create a post in this room"
+                  aria-expanded={false}
+                  className="group flex min-h-[66px] w-full items-center gap-3 p-3 text-left"
                 >
-                  <Textarea
-                    placeholder="What's on your mind?"
-                    value={content}
-                    onFocus={() => setComposerExpanded(true)}
-                    onChange={(e) => setContent(e.target.value)}
-                    className={`resize-none border-0 bg-transparent px-4 text-sm font-medium leading-relaxed text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0 sm:px-5 ${
-                      composerExpanded || content || mediaPreview
-                        ? "min-h-[120px] py-4"
-                        : "min-h-[52px] py-4"
-                    }`}
+                  <SmartAvatar
+                    src={user?.photoURL || user?.avatar}
+                    alt={user?.name}
+                    className="h-10 w-10"
                   />
-                </div>
-
-                {mediaPreview && (
-                  <div className="relative mt-4 overflow-hidden rounded-2xl border border-border/70 bg-muted/30">
-                    {mediaType === "image" ? (
-                      <img
-                        src={mediaPreview}
-                        alt="Selected image preview"
-                        className="max-h-[420px] w-full object-contain"
+                  <span className="flex h-11 min-w-0 flex-1 items-center rounded-full bg-muted/60 px-4 text-sm text-muted-foreground transition-colors group-hover:bg-muted">
+                    Share something with this room…
+                  </span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Plus className="h-5 w-5" strokeWidth={2.5} />
+                  </span>
+                </button>
+              ) : (
+                <div className="p-3 sm:p-4">
+                  <div className="flex items-start gap-3">
+                    <SmartAvatar
+                      src={user?.photoURL || user?.avatar}
+                      alt={user?.name}
+                      className="h-10 w-10"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="px-1 pt-1 text-sm font-bold text-foreground">
+                        {user?.name || "Your post"}
+                      </p>
+                      <Textarea
+                        autoFocus
+                        placeholder="What's on your mind?"
+                        value={content}
+                        onChange={(e) => setContent(e.target.value)}
+                        className="mt-1 min-h-[104px] resize-none border-0 bg-transparent px-1 py-2 text-[15px] leading-relaxed text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
                       />
-                    ) : (
-                      <video
-                        src={mediaPreview}
-                        controls
-                        className="max-h-[420px] w-full"
-                      />
-                    )}
-
-                    <Button
+                    </div>
+                    <button
                       type="button"
-                      variant="secondary"
-                      size="icon"
-                      onClick={clearMedia}
-                      aria-label="Remove selected media"
-                      className="absolute right-3 top-3 h-10 w-10 rounded-full bg-background/90 text-foreground shadow-lg backdrop-blur-md hover:bg-background"
+                      onClick={() => {
+                        if (!uploading) {
+                          setComposerExpanded(false);
+                          clearMedia();
+                        }
+                      }}
+                      aria-label="Close composer"
+                      className="social-icon-button h-8 w-8 border-0 bg-transparent"
                     >
-                      <X className="h-5 w-5" />
-                    </Button>
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                )}
 
-                {(composerExpanded || content || mediaPreview) && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                  {mediaPreview && (
+                    <div className="relative mt-3 overflow-hidden rounded-2xl border border-border/60 bg-muted/30">
+                      {mediaType === "image" ? (
+                        <img
+                          src={mediaPreview}
+                          alt="Selected preview"
+                          className="max-h-[420px] w-full object-contain"
+                        />
+                      ) : (
+                        <video src={mediaPreview} controls className="max-h-[420px] w-full" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={clearMedia}
+                        aria-label="Remove selected media"
+                        className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-background/85 text-foreground shadow-sm backdrop-blur-md"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-3">
+                    <div className="flex items-center gap-1">
                       <Button
                         type="button"
                         variant="ghost"
                         onClick={() => openFilePicker("image")}
-                        className="h-10 rounded-full bg-primary/10 px-4 font-bold text-primary hover:bg-primary/15"
+                        className="h-10 rounded-full px-3 font-bold text-muted-foreground hover:bg-primary/10 hover:text-primary"
                       >
-                        <ImagePlus className="mr-2 h-4 w-4" />
-                        <span className="text-xs sm:text-sm">Photo</span>
+                        <ImagePlus className="mr-1.5 h-[18px] w-[18px]" />
+                        <span className="text-xs">Photo</span>
                       </Button>
-
                       <Button
                         type="button"
                         variant="ghost"
                         onClick={() => openFilePicker("video")}
-                        className="h-10 rounded-full bg-primary/10 px-4 font-bold text-primary hover:bg-primary/15"
+                        className="h-10 rounded-full px-3 font-bold text-muted-foreground hover:bg-primary/10 hover:text-primary"
                       >
-                        <Film className="mr-2 h-4 w-4" />
-                        <span className="text-xs sm:text-sm">Video</span>
+                        <Film className="mr-1.5 h-[18px] w-[18px]" />
+                        <span className="text-xs">Video</span>
                       </Button>
                     </div>
-
                     <Button
                       type="button"
                       onClick={handlePost}
                       disabled={(!content.trim() && !mediaFile) || uploading}
-                      className="h-11 min-w-[112px] rounded-full px-5 font-extrabold shadow-md shadow-primary/15 active:scale-[0.97]"
+                      className="h-10 min-w-[92px] rounded-full px-5 font-extrabold shadow-sm active:scale-[0.97]"
                     >
                       {uploading ? (
-                        <>
-                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                          Posting
-                        </>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
                       ) : (
                         <>
                           <Send className="mr-2 h-4 w-4" />
@@ -637,107 +630,61 @@ const TopicRoom = () => {
                       )}
                     </Button>
                   </div>
-                )}
-
-                {!composerExpanded && !content && !mediaPreview && (
-                  <div className="mt-3 flex items-center justify-between gap-2 px-1">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComposerExpanded(true);
-                          openFilePicker("image");
-                        }}
-                        className="flex items-center gap-2 rounded-full px-2 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
-                      >
-                        <Camera className="h-4 w-4 text-primary" />
-                        Photo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComposerExpanded(true);
-                          openFilePicker("video");
-                        }}
-                        className="flex items-center gap-2 rounded-full px-2 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
-                      >
-                        <Video className="h-4 w-4 text-primary" />
-                        Video
-                      </button>
-                    </div>
-
-                    <span className="text-[10px] font-medium text-muted-foreground">
-                      Keep it friendly
-                    </span>
-                  </div>
-                )}
-              </div>
+                </div>
+              )}
             </section>
 
             {/* Feed heading */}
-            <div className="flex items-center justify-between gap-3 px-1 pt-1">
+            <div className="flex items-end justify-between gap-3 px-1 pt-2">
               <div>
-                <div className="flex items-center gap-2">
-                  <MessageCircle className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
-                    Room discussions
-                  </h2>
-                </div>
-                <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">
-                  Latest conversations from this community
+                <h2 className="text-[17px] font-extrabold tracking-tight text-foreground">
+                  Latest posts
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                  Join the conversation
                 </p>
               </div>
-
-              <div className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-muted/70 px-3 text-xs font-bold text-muted-foreground">
-                <Users className="h-3.5 w-3.5" />
-                <span>Community</span>
-              </div>
+              <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-muted-foreground">
+                {posts.length}
+              </span>
             </div>
 
             {/* Posts feed */}
             <section className="space-y-4">
               {loadingPosts ? (
-                <Card className="rounded-[1.7rem] border border-border/60 bg-card shadow-sm sm:rounded-[2rem]">
-                  <CardContent className="flex flex-col items-center justify-center gap-4 p-10 text-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
-                      <RefreshCw className="h-6 w-6 animate-spin text-primary" />
+                <div className="social-surface rounded-2xl p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 animate-pulse rounded-full bg-muted" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-1/3 animate-pulse rounded-full bg-muted" />
+                      <div className="h-3 w-2/3 animate-pulse rounded-full bg-muted/70" />
                     </div>
-                    <div>
-                      <p className="font-bold text-foreground">
-                        Loading discussions
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Getting the latest posts from this room
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                  <div className="mt-5 h-40 animate-pulse rounded-2xl bg-muted/60" />
+                </div>
               ) : posts.length === 0 ? (
-                <Card className="rounded-[1.7rem] border border-border/60 bg-card shadow-sm sm:rounded-[2rem]">
-                  <CardContent className="flex flex-col items-center justify-center px-6 py-14 text-center">
-                    <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[1.7rem] bg-primary/10 text-primary">
-                      <MessageCircle className="h-9 w-9" />
-                    </div>
-                    <h3 className="text-lg font-extrabold text-foreground">
-                      It's quiet in here
-                    </h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                      Be the first to share something with this community.
-                      Your post can start the conversation.
-                    </p>
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setComposerExpanded(true);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="mt-5 h-11 rounded-full px-6 font-bold"
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      Create first post
-                    </Button>
-                  </CardContent>
-                </Card>
+                <div className="social-surface social-enter flex flex-col items-center rounded-[26px] px-6 py-12 text-center">
+                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <MessageCircle className="h-7 w-7" strokeWidth={2} />
+                  </div>
+                  <h3 className="text-[17px] font-extrabold tracking-tight text-foreground">
+                    Start the conversation
+                  </h3>
+                  <p className="mt-2 max-w-xs text-[13px] leading-relaxed text-muted-foreground">
+                    Share the first thought, photo or video with this community.
+                  </p>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setComposerExpanded(true);
+                      document.getElementById("room-composer")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                    className="mt-5 h-10 rounded-full px-5 text-[13px] font-bold"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Create a post
+                  </Button>
+                </div>
               ) : (
                 posts.map((post) => (
                   <RoomPostCard
@@ -753,7 +700,7 @@ const TopicRoom = () => {
                       updated_at: post.updated_at || post.created_at,
                       user: post.user,
                     }}
-                    onPostUpdate={loadPosts}
+                    onPostUpdate={() => loadPosts(false)}
                   />
                 ))
               )}
@@ -766,7 +713,7 @@ const TopicRoom = () => {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
-          className={`fixed bottom-24 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl shadow-primary/25 transition-all duration-300 hover:scale-105 active:scale-95 sm:right-6 ${
+          className={`fixed bottom-24 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-all duration-300 hover:scale-105 active:scale-95 sm:right-6 ${
             showScrollTop
               ? "translate-y-0 opacity-100"
               : "pointer-events-none translate-y-4 opacity-0"

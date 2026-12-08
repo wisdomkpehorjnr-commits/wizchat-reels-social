@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import ClickableUserInfo from './ClickableUserInfo';
+import ReadMoreText from './ReadMoreText';
 import ConfirmationDialog from './ui/confirmation-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -52,11 +53,11 @@ const CachedPostImage = ({ src, onClick }: { src: string; onClick: () => void })
   }
 
   return (
-    <div className="mt-2 rounded-lg overflow-hidden cursor-pointer" onClick={onClick}>
+    <div className="group cursor-pointer overflow-hidden bg-muted" onClick={onClick}>
       <img
         src={cachedUrl}
         alt="Post content"
-        className="w-full object-cover max-h-96 rounded-lg hover:opacity-90 transition-opacity"
+        className="aspect-[4/3] w-full object-cover transition-opacity hover:opacity-95 sm:aspect-auto sm:max-h-[32rem]"
         onError={() => setLoadFailed(true)}
       />
     </div>
@@ -68,7 +69,7 @@ const CachedImageModal = ({ src, onClose }: { src: string; onClose: () => void }
   const { cachedUrl } = useImageCache(src);
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4 backdrop-blur-xl"
       onClick={onClose}
     >
       <div className="relative max-w-7xl max-h-full">
@@ -81,7 +82,7 @@ const CachedImageModal = ({ src, onClose }: { src: string; onClose: () => void }
         <Button
           variant="ghost"
           size="icon"
-          className="absolute top-4 right-4 bg-black/50 hover:bg-black/70 text-white"
+          className="absolute right-2 top-2 rounded-full bg-background/80 text-foreground shadow-sm backdrop-blur-md hover:bg-background"
           onClick={onClose}
         >
           <X className="h-6 w-6" />
@@ -653,37 +654,43 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
 
   return (
     <>
-      <Card className="w-full border-2 border-green-500 bg-white dark:bg-gray-800">
-        <CardContent className="p-6">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-4">
-            <ClickableUserInfo 
-              user={post.user}
-              showAvatar={true}
-              showName={true}
-              avatarSize="w-10 h-10"
-            />
-            
-            <div className="flex items-center space-x-2">
-              <span className="text-sm text-gray-600 dark:text-gray-400">
+      <Card className="social-surface social-enter w-full overflow-hidden rounded-2xl text-card-foreground">
+        <CardContent className="p-0">
+          {/* Home-style post header */}
+          <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-4">
+            <div className="min-w-0 flex-1">
+              <ClickableUserInfo
+                user={post.user}
+                showAvatar={true}
+                showName={true}
+                avatarSize="w-9 h-9"
+              />
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <span className="whitespace-nowrap text-[11px] text-muted-foreground">
                 {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
               </span>
-              
+
               {user?.id === post.user_id && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Open menu</span>
-                      <MoreVertical className="h-4 w-4" />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <span className="sr-only">Open post actions</span>
+                      <MoreVertical className="h-[18px] w-[18px]" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                      <Edit className="mr-2 h-4 w-4" /> Edit
+                  <DropdownMenuContent align="end" className="rounded-2xl border-border/60 bg-popover p-1.5 text-popover-foreground">
+                    <DropdownMenuLabel className="px-3 text-xs text-muted-foreground">Post actions</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => setIsEditing(true)} className="rounded-xl">
+                      <Edit className="mr-2 h-4 w-4" /> Edit post
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setShowDeleteConfirm(true)}>
-                      <Trash2 className="mr-2 h-4 w-4" /> Delete
+                    <DropdownMenuItem onClick={() => setShowDeleteConfirm(true)} className="rounded-xl">
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete post
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </DropdownMenuContent>
@@ -694,56 +701,52 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
 
           {/* Content */}
           {isEditing ? (
-            <div className="mb-4">
+            <div className="px-4 pb-4">
               <Textarea
                 value={editedContent}
                 onChange={(e) => setEditedContent(e.target.value)}
-                className="border-2 border-green-500 bg-white dark:bg-gray-700"
+                className="min-h-[110px] resize-none rounded-2xl border-border/60 bg-muted/40 text-foreground focus-visible:ring-primary/25"
               />
-              <div className="flex justify-end mt-2 gap-2">
-                <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)}>
+              <div className="mt-3 flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setIsEditing(false)} className="rounded-full">
                   Cancel
                 </Button>
-                <Button size="sm" onClick={handleUpdatePost} className="bg-green-600 hover:bg-green-700">
-                  Save
+                <Button size="sm" onClick={handleUpdatePost} className="rounded-full px-5">
+                  Save changes
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="mb-4">
-              {/* Text-only posts with glass background */}
-              {post.content && !post.image_url && !post.video_url && (
-                <div className="backdrop-blur-md bg-white/20 dark:bg-white/10 border border-white/30 dark:border-white/20 rounded-2xl p-6 shadow-xl mb-4">
-                  <p className="text-gray-900 dark:text-white whitespace-pre-wrap text-lg leading-relaxed">{post.content}</p>
+            <div>
+              {post.content && (
+                <div className="px-4 pb-3">
+                  <ReadMoreText
+                    text={post.content}
+                    maxLength={220}
+                    className="text-sm text-foreground"
+                  />
                 </div>
               )}
-              
-              {/* Text with media - show text above media */}
-              {post.content && (post.image_url || post.video_url) && (
-                <p className="text-gray-900 dark:text-white mb-4 whitespace-pre-wrap">{post.content}</p>
-              )}
-              
-              {/* Media content */}
+
               {post.image_url && (
                 <CachedPostImage
                   src={post.image_url}
                   onClick={() => setShowImageModal(true)}
                 />
               )}
-              
+
               {post.video_url && (
-                <div className="mt-2 rounded-lg overflow-hidden relative">
-                  <video 
-                    src={post.video_url} 
-                    controls 
-                    className="w-full max-h-96 rounded-lg cursor-pointer" 
+                <div className="relative overflow-hidden bg-muted">
+                  <video
+                    src={post.video_url}
+                    controls
+                    className="max-h-[32rem] w-full cursor-pointer"
                     preload="metadata"
                     onError={(e) => {
                       const target = e.currentTarget;
                       const parent = target.parentElement;
                       if (parent) {
                         target.style.display = 'none';
-                        // Show offline placeholder if video fails
                         const placeholder = document.createElement('div');
                         placeholder.id = `offline-video-${post.id}`;
                         parent.appendChild(placeholder);
@@ -757,20 +760,22 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
             </div>
           )}
 
-          {/* Actions */}
-          <FbPostActions
-            isLiked={isLiked}
-            likeCount={likeCount}
-            commentCount={commentCount}
-            isDisliked={isDisliked}
-            dislikeCount={dislikeCount}
-            onLike={handleLikePost}
-            onDislike={handleDislikePost}
-            onComment={() => setShowCommentModal(true)}
-            onShare={() => setShowShareBoard(true)}
-          />
+          {/* Familiar post actions */}
+          <div className="px-3 pb-3">
+            <FbPostActions
+              isLiked={isLiked}
+              likeCount={likeCount}
+              commentCount={commentCount}
+              isDisliked={isDisliked}
+              dislikeCount={dislikeCount}
+              onLike={handleLikePost}
+              onDislike={handleDislikePost}
+              onComment={() => setShowCommentModal(true)}
+              onShare={() => setShowShareBoard(true)}
+            />
+          </div>
         </CardContent>
-        
+
         <ConfirmationDialog
           open={showDeleteConfirm}
           onOpenChange={setShowDeleteConfirm}
@@ -785,45 +790,50 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
 
       {/* Comment Modal */}
       <Dialog open={showCommentModal} onOpenChange={setShowCommentModal}>
-        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col bg-white dark:bg-gray-800">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-gray-900 dark:text-white">
-              Comments ({commentCount})
+        <DialogContent className="flex max-h-[86dvh] w-[calc(100%-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-[26px] border-border/60 bg-popover p-0 text-popover-foreground shadow-2xl">
+          <DialogHeader className="border-b border-border/50 px-5 py-4 text-left">
+            <DialogTitle className="text-lg font-extrabold tracking-tight text-foreground">
+              Comments
+              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{commentCount}</span>
             </DialogTitle>
           </DialogHeader>
-          
-          <ScrollArea className="flex-1 pr-4 mt-4">
+
+          <ScrollArea className="min-h-0 flex-1 px-4 py-4">
             {loadingComments ? (
               <div className="flex justify-center items-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-primary"></div>
               </div>
             ) : comments.length === 0 ? (
-              <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                No comments yet. Be the first to comment!
+              <div className="flex flex-col items-center px-6 py-12 text-center">
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <MessageSquare className="h-5 w-5" />
+                </div>
+                <p className="text-sm font-bold text-foreground">No comments yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">Be the first to join this conversation.</p>
               </div>
             ) : (
               <div className="space-y-4">
                 {comments.map((comment) => (
-                  <div key={comment.id} className="flex gap-3 pb-4 border-b border-gray-200 dark:border-gray-700 last:border-0">
+                  <div key={comment.id} className="social-enter flex gap-3">
                     <ClickableUserInfo 
                       user={comment.user}
                       showAvatar={true}
                       showName={false}
                       avatarSize="w-8 h-8"
                     />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <ClickableUserInfo 
+                    <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-3">
+                      <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <ClickableUserInfo
                           user={comment.user}
                           showAvatar={false}
                           showName={true}
-                          className="font-semibold text-sm"
+                          className="text-sm font-bold text-foreground"
                         />
-                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                        <span className="text-[11px] text-muted-foreground">
                           {formatDistanceToNow(comment.createdAt, { addSuffix: true })}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-900 dark:text-white whitespace-pre-wrap">
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                         {comment.content}
                       </p>
                     </div>
@@ -834,8 +844,8 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
           </ScrollArea>
 
           {/* Add Comment */}
-          <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <div className="flex gap-2">
+          <div className="border-t border-border/50 bg-card/70 p-3 sm:p-4">
+            <div className="flex items-end gap-2">
               <Textarea
                 placeholder="Write a comment..."
                 value={newComment}
@@ -846,16 +856,16 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
                     handleAddComment();
                   }
                 }}
-                className="flex-1 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600"
+                className="max-h-28 min-h-[44px] flex-1 resize-none rounded-2xl border-border/60 bg-muted/50 px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-primary/25"
                 rows={2}
               />
               <Button 
                 onClick={handleAddComment} 
                 disabled={!newComment.trim() || postingComment}
-                className="bg-green-600 hover:bg-green-700 text-white"
+                className="h-11 w-11 shrink-0 rounded-full bg-primary text-primary-foreground shadow-sm"
               >
                 {postingComment ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground"></div>
                 ) : (
                   <Send className="h-4 w-4" />
                 )}

@@ -22,11 +22,7 @@ import {
 import Layout from '@/components/Layout';
 import VerifiedBadge from '@/components/VerifiedBadge';
 import ConfirmationDialog from '@/components/ui/confirmation-dialog';
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/components/ui/avatar';
+import SmartAvatar from '@/components/SmartAvatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -45,20 +41,7 @@ type SortMode = 'recent' | 'name';
 
 const CACHE_KEY = 'wizchat-friends-page-cache';
 
-const SURFACE =
-  'border border-border/50 bg-card/75 shadow-sm shadow-muted-foreground/[0.06]';
-
-const getInitials = (name?: string) => {
-  if (!name) return '?';
-
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0))
-    .join('')
-    .toUpperCase();
-};
+const SURFACE = 'social-surface';
 
 const PersonAvatar = ({
   person,
@@ -75,12 +58,11 @@ const PersonAvatar = ({
         : 'h-[50px] w-[50px]';
 
   return (
-    <Avatar className={`${sizeClass} shrink-0 border border-border/50`}>
-      <AvatarImage src={person.avatar || person.photoURL || ''} />
-      <AvatarFallback className="bg-primary/10 font-bold text-primary">
-        {getInitials(person.name)}
-      </AvatarFallback>
-    </Avatar>
+    <SmartAvatar
+      src={person.avatar || person.photoURL || ''}
+      alt={person.name}
+      className={`${sizeClass} border border-border/50`}
+    />
   );
 };
 
@@ -115,7 +97,7 @@ const EmptyState = ({
   action?: React.ReactNode;
 }) => (
   <div
-    className={`flex min-h-[300px] flex-col items-center justify-center rounded-[26px] px-6 py-12 text-center ${SURFACE}`}
+    className={`social-enter flex min-h-[300px] flex-col items-center justify-center rounded-[26px] px-6 py-12 text-center ${SURFACE}`}
   >
     <div className="mb-4 flex h-[68px] w-[68px] items-center justify-center rounded-full border border-primary/15 bg-primary/10">
       <Icon className="h-7 w-7 text-primary" strokeWidth={1.8} />
@@ -598,7 +580,7 @@ const Friends = () => {
     return (
       <article
         key={friendship.id}
-        className="flex min-w-0 items-center gap-3 border-b border-border/30 px-3 py-3.5 last:border-0 sm:px-4"
+        className="social-press flex min-w-0 items-center gap-3 border-b border-border/30 px-3 py-3.5 last:border-0 hover:bg-muted/25 sm:px-4"
       >
         <Link
           to={`/profile/${person.username}`}
@@ -655,7 +637,7 @@ const Friends = () => {
     return (
       <article
         key={friendship.id}
-        className={`flex min-w-0 flex-col rounded-[24px] p-4 ${SURFACE}`}
+        className={`social-enter social-press flex min-w-0 flex-col rounded-[24px] p-4 hover:border-primary/25 ${SURFACE}`}
       >
         <div className="flex items-start justify-between gap-3">
           <Link to={`/profile/${person.username}`}>
@@ -711,7 +693,7 @@ const Friends = () => {
     return (
       <article
         key={friendship.id}
-        className="flex min-w-0 items-center gap-3 border-b border-border/30 px-3 py-3.5 last:border-0 sm:px-4"
+        className="social-press flex min-w-0 items-center gap-3 border-b border-border/30 px-3 py-3.5 last:border-0 hover:bg-muted/25 sm:px-4"
       >
         <Link
           to={`/profile/${person.username}`}
@@ -771,45 +753,37 @@ const Friends = () => {
 
   return (
     <Layout>
-      <div className="min-h-[100dvh] w-full bg-background pb-24">
-        <div className="mx-auto w-full max-w-6xl px-3 pb-8 pt-4 sm:px-5 sm:pt-6 lg:px-8">
-          {/* Page heading */}
-          <header className="mb-5 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-primary text-primary-foreground shadow-md shadow-primary/20">
-                <Users className="h-6 w-6" />
-              </div>
-
-              <div className="min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
-                  WizChat
-                </p>
-                <h1 className="text-[25px] font-extrabold leading-tight tracking-tight text-foreground sm:text-[29px]">
-                  Friends
-                </h1>
-              </div>
+      <div className="social-page pb-28">
+        <div className="mx-auto w-full max-w-5xl px-3 pb-8 pt-3 sm:px-5 sm:pt-4 lg:px-8">
+          {/* Native page heading */}
+          <header className="social-appbar sticky top-16 z-30 -mx-3 mb-4 flex items-center justify-between gap-3 rounded-b-[24px] px-4 py-3 sm:-mx-5 sm:px-6 lg:-mx-8 lg:px-9">
+            <div className="min-w-0">
+              <h1 className="text-[27px] font-extrabold leading-8 tracking-tight text-foreground sm:text-[30px]">
+                Friends
+              </h1>
+              <p className="mt-1 truncate text-xs font-medium text-muted-foreground">
+                Your people, all in one place
+              </p>
             </div>
 
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="icon"
               onClick={() => loadFriends(true)}
               disabled={loading || refreshing || offline}
               aria-label="Refresh friends"
-              className="h-11 w-11 shrink-0 rounded-full border-border/50 bg-card/70"
+              className="social-icon-button"
             >
               <RefreshCw
                 className={`h-[18px] w-[18px] ${
                   refreshing ? 'animate-spin' : ''
                 }`}
               />
-            </Button>
+            </button>
           </header>
 
           {/* Summary panel */}
           <section
-            className={`relative mb-5 overflow-hidden rounded-[26px] p-4 sm:p-5 ${SURFACE}`}
+            className="social-hero social-enter relative mb-5 overflow-hidden rounded-[26px] p-4 sm:p-5"
           >
             <div
               aria-hidden="true"
@@ -859,7 +833,7 @@ const Friends = () => {
           </section>
 
           {/* Search */}
-          <div className="relative mb-4">
+          <div className="social-search relative mb-4 rounded-[18px]">
             <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
 
             <Input
@@ -868,7 +842,7 @@ const Friends = () => {
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search friends or find people..."
               aria-label="Search friends or people"
-              className="h-[50px] rounded-[18px] border-border/50 bg-card/75 pl-11 pr-11 text-[14px] shadow-sm placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-primary/25"
+              className="h-[50px] rounded-[18px] border-0 bg-transparent pl-11 pr-11 text-[14px] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
             />
 
             {searchTerm && (
@@ -1132,13 +1106,7 @@ const Friends = () => {
             </>
           )}
 
-          {/* Offline indicator */}
-          {offline && (
-            <div className="mt-5 flex items-center justify-center gap-2 rounded-full border border-border/40 bg-muted/50 px-4 py-2.5 text-[11px] font-semibold text-muted-foreground">
-              <WifiOff className="h-4 w-4" />
-              You're offline. Saved friends are shown when available.
-            </div>
-          )}
+
         </div>
       </div>
 
