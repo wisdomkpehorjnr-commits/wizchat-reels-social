@@ -782,28 +782,6 @@ const PostCard = ({
                 />
               </div>
 
-              {Boolean(user?.id && authorId && !isOwnPost && !streakMode) && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isFollowingAuthor ? "outline" : "default"}
-                  disabled={followLoading || isFollowingAuthor}
-                  onClick={handleFollowAuthor}
-                  className={`h-8 shrink-0 rounded-full px-3 text-xs font-bold transition-all active:scale-95 ${
-                    isFollowingAuthor
-                      ? 'border-border/70 bg-muted/60 text-muted-foreground'
-                      : 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90'
-                  }`}
-                >
-                  {followLoading ? (
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />
-                  ) : isFollowingAuthor ? (
-                    'Following'
-                  ) : (
-                    'Follow'
-                  )}
-                </Button>
-              )}
             </div>
 
             <div className="flex shrink-0 items-center space-x-2">
@@ -817,6 +795,19 @@ const PostCard = ({
               <span className="text-xs text-muted-foreground">
                 {formatDistanceToNow(post.createdAt, { addSuffix: true })}
               </span>
+
+              {Boolean(user?.id && authorId && !isOwnPost && !streakMode && (post.user as any)?.is_verified) && (
+                <button
+                  type="button"
+                  disabled={followLoading || isFollowingAuthor}
+                  onClick={handleFollowAuthor}
+                  className={`shrink-0 text-xs font-bold transition-opacity active:opacity-60 disabled:cursor-default ${
+                    isFollowingAuthor ? 'text-muted-foreground' : 'text-primary'
+                  }`}
+                >
+                  {followLoading ? '…' : isFollowingAuthor ? 'Following' : 'Follow'}
+                </button>
+              )}
 
               {user?.id === post.userId && (
                 <DropdownMenu>
