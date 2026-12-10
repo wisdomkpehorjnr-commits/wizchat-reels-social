@@ -11,9 +11,16 @@ initAppFont();
 
 // Apply persisted accessibility settings (font size + language) on boot
 try {
+  const deviceDefault = window.innerWidth < 768 ? 13 : 16;
   const raw = localStorage.getItem('app_settings');
-  if (raw) {
-    const s = JSON.parse(raw);
+  const s = raw ? JSON.parse(raw) : {};
+  // One-time reset so everyone starts on the device default (13px mobile, 16px tablet/desktop).
+  if (localStorage.getItem('font_scale_v2') !== '1' || typeof s.fontSize !== 'number') {
+    s.fontSize = deviceDefault;
+    localStorage.setItem('app_settings', JSON.stringify(s));
+    localStorage.setItem('font_scale_v2', '1');
+  }
+  {
     if (s?.fontSize && typeof s.fontSize === 'number') {
       document.documentElement.style.fontSize = `${s.fontSize}px`;
     }

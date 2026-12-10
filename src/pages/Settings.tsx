@@ -355,7 +355,7 @@ const Settings = () => {
   const [storedSettings] = useState(getStoredSettings);
 
   const [fontSize, setFontSize] = useState([
-    storedSettings.fontSize ?? 16,
+    storedSettings.fontSize ?? (window.innerWidth < 768 ? 13 : 16),
   ]);
   const [notifications, setNotifications] = useState(
     storedSettings.notifications ?? true

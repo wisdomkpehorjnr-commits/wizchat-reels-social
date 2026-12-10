@@ -754,7 +754,7 @@ const Friends = () => {
   return (
     <Layout>
       <div className="social-page pb-28">
-        <div className="mx-auto w-full max-w-5xl px-3 pb-8 pt-3 sm:px-5 sm:pt-4 lg:px-8">
+        <div className="mx-auto w-full max-w-none px-3 pb-8 pt-3 sm:px-5 sm:pt-4 lg:px-8">
           {/* Native page heading */}
           <header className="social-appbar sticky top-16 z-30 -mx-3 mb-4 flex items-center justify-between gap-3 rounded-b-[24px] px-4 py-3 sm:-mx-5 sm:px-6 lg:-mx-8 lg:px-9">
             <div className="min-w-0">
@@ -783,7 +783,7 @@ const Friends = () => {
 
           {/* Summary panel */}
           <section
-            className="social-hero social-enter relative mb-5 overflow-hidden rounded-[26px] p-4 sm:p-5"
+            className="social-hero social-enter relative mb-4 overflow-hidden rounded-2xl p-3 sm:mb-5 sm:rounded-[26px] sm:p-5"
           >
             <div
               aria-hidden="true"

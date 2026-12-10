@@ -585,7 +585,7 @@ const Topics = () => {
           }`}
           style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         >
-          <div className="mx-auto w-full max-w-3xl px-4">
+          <div className="mx-auto w-full max-w-none px-3 sm:px-6 lg:px-8">
             <header className="flex select-none items-center justify-between gap-3 pb-2.5 pt-3">
               <div className="min-w-0">
                 <h1
@@ -707,7 +707,7 @@ const Topics = () => {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-3xl px-4 pt-3">
+        <div className="mx-auto w-full max-w-none px-3 sm:px-6 lg:px-8 pt-3">
           {/* Offline notice */}
           {isOffline && (
             <div className="social-enter social-surface mb-4 flex items-start gap-2.5 rounded-2xl p-3.5">
@@ -761,7 +761,7 @@ const Topics = () => {
                         animationDelay: `${Math.min(index, 6) * 55}ms`,
                         scrollSnapAlign: 'start',
                       }}
-                      className="social-enter social-press social-surface relative flex w-[248px] shrink-0 cursor-pointer select-none flex-col overflow-hidden rounded-3xl p-4 hover:border-primary/25"
+                      className="social-enter social-press social-surface relative flex w-[200px] sm:w-[248px] shrink-0 cursor-pointer select-none flex-col overflow-hidden rounded-2xl p-3 sm:rounded-3xl sm:p-4 hover:border-primary/25"
                     >
                       <span
                         aria-hidden
@@ -770,7 +770,7 @@ const Topics = () => {
 
                       <div className="relative flex items-start justify-between">
                         <div
-                          className={`flex h-12 w-12 items-center justify-center rounded-2xl ${identity.surface}`}
+                          className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl ${identity.surface}`}
                         >
                           <span
                             className={`text-[15px] font-extrabold tracking-tight ${identity.glyph}`}
