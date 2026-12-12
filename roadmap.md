@@ -1,3 +1,4 @@
+- [x] Compact Friends and Topics on mobile, match Home/Chat headings, and simplify topic rooms without changing the composer; verified signed-in navigation, Friends list/grid/requests/sent, composer open/close, and no horizontal overflow at 393/820/1280px across four themes.
 - [ ] Unify Topics discovery with the app's native, theme-aware card and control design.
 - [ ] Redesign topic room header, composer, feed cards and comments with the same visual system.
 - [ ] Redesign Friends discovery, lists, requests and controls while preserving offline caching.

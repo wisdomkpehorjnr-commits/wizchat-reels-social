@@ -454,65 +454,21 @@ const TopicRoom = () => {
 
   return (
     <Layout>
-      <div className="social-page relative overflow-x-hidden">
+      <div className="social-page topic-room-page relative overflow-x-hidden">
         <main className="mx-auto w-full max-w-2xl px-3 pb-28 pt-3 sm:px-5 sm:pt-4">
-          <div className="mx-auto w-full space-y-4 sm:space-y-5">
-            {/* Compact native room bar */}
-            <header className="social-appbar sticky top-16 z-30 -mx-3 rounded-b-[24px] px-3 py-2.5 sm:-mx-5 sm:px-5">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate("/topics")}
-                  aria-label="Back to topic rooms"
-                  className="social-icon-button border-0 bg-transparent"
-                >
-                  <ArrowLeft className="h-5 w-5" strokeWidth={2.4} />
-                </button>
-
-                <div className="min-w-0 flex-1 text-center">
-                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary">
-                    Community room
-                  </p>
-                  <h1 className="truncate text-[18px] font-extrabold tracking-tight text-foreground sm:text-xl">
-                    {roomName || "Topic Room"}
-                  </h1>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => loadPosts(true)}
-                  disabled={refreshing}
-                  aria-label="Refresh room"
-                  className="social-icon-button border-0 bg-transparent"
-                >
-                  <RefreshCw
-                    className={`h-[18px] w-[18px] ${refreshing ? "animate-spin" : ""}`}
-                  />
-                </button>
+          <div className="mx-auto w-full space-y-3 sm:space-y-4">
+            <header className="social-appbar -mx-3 flex items-center gap-2 px-3 py-2 sm:-mx-5 sm:px-5">
+              <Button type="button" variant="ghost" size="icon" onClick={() => navigate("/topics")} aria-label="Back to topic rooms" className="h-8 w-8 shrink-0 text-muted-foreground">
+                <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.4} />
+              </Button>
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-[14px] font-semibold text-foreground sm:text-lg">{roomName || "Topic Room"}</h1>
+                <p className="truncate text-[10px] text-muted-foreground sm:text-xs">{roomDescription || "Community discussion"}</p>
               </div>
+              <Button type="button" variant="ghost" size="icon" onClick={() => loadPosts(true)} disabled={refreshing} aria-label="Refresh room" className="h-8 w-8 shrink-0 text-muted-foreground">
+                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} strokeWidth={2.4} />
+              </Button>
             </header>
-
-            {/* Room identity */}
-            <section className="social-hero social-enter relative overflow-hidden rounded-[26px] p-4 sm:p-5">
-              <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-              <div className="relative flex items-center gap-3.5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] bg-primary text-primary-foreground shadow-sm">
-                  <MessageCircle className="h-6 w-6" strokeWidth={2.3} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-[17px] font-extrabold tracking-tight text-foreground">
-                    {roomName || "Topic Room"}
-                  </h2>
-                  <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
-                    {roomDescription || "Share ideas, photos and videos with this community."}
-                  </p>
-                </div>
-                <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-background/60 px-3 py-1.5 text-[11px] font-bold text-muted-foreground sm:flex">
-                  <Users className="h-3.5 w-3.5" />
-                  {posts.length} {posts.length === 1 ? "post" : "posts"}
-                </span>
-              </div>
-            </section>
 
             {/* Home-style post composer */}
             <section id="room-composer" className="social-surface social-enter overflow-hidden rounded-2xl">
@@ -634,23 +590,13 @@ const TopicRoom = () => {
               )}
             </section>
 
-            {/* Feed heading */}
-            <div className="flex items-end justify-between gap-3 px-1 pt-2">
-              <div>
-                <h2 className="text-[17px] font-extrabold tracking-tight text-foreground">
-                  Latest posts
-                </h2>
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                  Join the conversation
-                </p>
-              </div>
-              <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-muted-foreground">
-                {posts.length}
-              </span>
+            <div className="flex items-center justify-between border-b border-border/60 pb-2">
+              <h2 className="text-[12px] font-semibold text-foreground sm:text-sm">Latest posts</h2>
+              <span className="text-[10px] tabular-nums text-muted-foreground sm:text-xs">{posts.length} {posts.length === 1 ? "post" : "posts"}</span>
             </div>
 
             {/* Posts feed */}
-            <section className="space-y-4">
+            <section className="space-y-2.5 sm:space-y-4">
               {loadingPosts ? (
                 <div className="social-surface rounded-2xl p-4">
                   <div className="flex items-center gap-3">
@@ -663,14 +609,14 @@ const TopicRoom = () => {
                   <div className="mt-5 h-40 animate-pulse rounded-2xl bg-muted/60" />
                 </div>
               ) : posts.length === 0 ? (
-                <div className="social-surface social-enter flex flex-col items-center rounded-[26px] px-6 py-12 text-center">
-                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <MessageCircle className="h-7 w-7" strokeWidth={2} />
+                <div className="flex flex-col items-center px-4 py-6 text-center">
+                  <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <MessageCircle className="h-4 w-4" strokeWidth={2} />
                   </div>
-                  <h3 className="text-[17px] font-extrabold tracking-tight text-foreground">
+                  <h3 className="text-[13px] font-semibold sm:text-[17px] text-foreground">
                     Start the conversation
                   </h3>
-                  <p className="mt-2 max-w-xs text-[13px] leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-xs text-[11px] sm:text-[13px] leading-relaxed text-muted-foreground">
                     Share the first thought, photo or video with this community.
                   </p>
                   <Button
@@ -679,7 +625,7 @@ const TopicRoom = () => {
                       setComposerExpanded(true);
                       document.getElementById("room-composer")?.scrollIntoView({ behavior: "smooth", block: "center" });
                     }}
-                    className="mt-5 h-10 rounded-full px-5 text-[13px] font-bold"
+                    className="mt-3 h-8 rounded-md px-3 text-[11px] sm:h-10 sm:text-[13px] font-bold"
                   >
                     <Plus className="mr-2 h-4 w-4" />
                     Create a post

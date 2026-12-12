@@ -9,3 +9,4 @@
 - Render Streak through PostCard's presentation mode and capture the viewport with its baked backdrop, excluding controls; upload lossless PNGs with a source-post link to preserve text sharpness and feed navigation.
 - Merge in-flight feed responses with pending and newly submitted posts so background fetches cannot hide fresh multi-photo posts.
 - Scope larger-screen navigation and toolbar icon treatment through the shared app-chrome-icon class and paired theme tokens, preserving mobile styling and filled-tab contrast.
+- Keep compact social-page sizing scoped to Friends, Topics and topic-room presentation, with the shared Home/Chat heading class; preserve room composer sizing to avoid changing posting ergonomics.

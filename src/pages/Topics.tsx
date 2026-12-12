@@ -572,7 +572,7 @@ const Topics = () => {
       `}</style>
 
       <main
-        className="social-page"
+        className="social-page topics-page"
         style={{
           WebkitTapHighlightColor: 'transparent',
           paddingBottom: 'calc(6.5rem + env(safe-area-inset-bottom, 0px))',
@@ -586,12 +586,10 @@ const Topics = () => {
           style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
         >
           <div className="mx-auto w-full max-w-none px-3 sm:px-6 lg:px-8">
-            <header className="flex select-none items-center justify-between gap-3 pb-2.5 pt-3">
+            <header className="flex select-none items-center justify-between gap-2 pb-2 pt-2 sm:gap-3 sm:pb-2.5 sm:pt-3">
               <div className="min-w-0">
                 <h1
-                  className={`font-extrabold tracking-tight text-foreground transition-all duration-300 ${
-                    condensed ? 'text-[19px] leading-6' : 'text-[28px] leading-8'
-                  }`}
+                  className="home-instagram-title text-2xl text-foreground sm:text-3xl"
                 >
                   Topics
                 </h1>
@@ -601,7 +599,7 @@ const Topics = () => {
                     condensed ? 'max-h-0 opacity-0' : 'mt-1 max-h-6 opacity-100'
                   }`}
                 >
-                  <p className="truncate text-xs font-medium text-muted-foreground">
+                  <p className="truncate text-[10px] font-medium text-muted-foreground sm:text-xs">
                     {rooms.length > 0
                       ? `${formatCount(rooms.length)} communities · ${formatCount(totalMembers)} members`
                       : 'Find your community'}
@@ -632,7 +630,7 @@ const Topics = () => {
             </header>
 
             {/* Search */}
-            <div className="social-search relative flex h-11 items-center rounded-2xl">
+            <div className="social-search relative flex h-9 items-center rounded-lg sm:h-11">
               <Search className="pointer-events-none absolute left-3.5 h-[17px] w-[17px] text-muted-foreground" />
 
               <input
@@ -641,7 +639,7 @@ const Topics = () => {
                 onChange={(event) => setSearchTerm(event.target.value)}
                 placeholder="Search communities"
                 aria-label="Search topic rooms"
-                className="h-full w-full rounded-2xl bg-transparent pl-11 pr-11 text-[15px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
+                className="h-full w-full rounded-lg bg-transparent pl-10 pr-10 text-[12px] sm:text-[15px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none"
               />
 
               {searchTerm && (
@@ -660,7 +658,7 @@ const Topics = () => {
             <div
               role="tablist"
               aria-label="Filter communities"
-              className="relative my-2.5 flex h-10 select-none items-center rounded-full bg-muted/70 p-1"
+              className="relative my-2 flex h-9 sm:h-10 select-none items-center rounded-full bg-muted/70 p-1"
             >
               <span
                 aria-hidden
@@ -682,7 +680,7 @@ const Topics = () => {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(segment.key)}
-                    className={`relative z-10 flex h-full flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-colors duration-200 ${
+                    className={`relative z-10 flex h-full flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-full text-[11px] sm:text-[13px] font-bold transition-colors duration-200 ${
                       active
                         ? 'text-primary-foreground'
                         : 'text-muted-foreground'
@@ -710,133 +708,18 @@ const Topics = () => {
         <div className="mx-auto w-full max-w-none px-3 sm:px-6 lg:px-8 pt-3">
           {/* Offline notice */}
           {isOffline && (
-            <div className="social-enter social-surface mb-4 flex items-start gap-2.5 rounded-2xl p-3.5">
+            <div className="social-enter social-surface mb-4 flex items-start gap-2.5 rounded-lg p-2.5 sm:p-3.5">
               <WifiOff className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
-              <p className="text-[13px] font-medium leading-snug text-muted-foreground">
+              <p className="text-[11px] font-medium leading-snug sm:text-[13px] text-muted-foreground">
                 You're offline. Saved communities stay available and everything
                 syncs when you reconnect.
               </p>
             </div>
           )}
 
-          {/* ---------------- Featured rail ---------------- */}
-          {featuredRooms.length > 0 && (
-            <section className="mb-6">
-              <div className="mb-2.5 flex select-none items-center gap-2 px-0.5">
-                <Flame className="h-4 w-4 text-primary" />
-                <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
-                  Featured
-                </h2>
-
-                <button
-                  type="button"
-                  onClick={() => setFilter('popular')}
-                  className="wiz-press ml-auto flex touch-manipulation items-center gap-0.5 rounded-full py-1 pl-2 text-[13px] font-bold text-primary"
-                >
-                  See all
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div className="wiz-rail -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-                {featuredRooms.map((room, index) => {
-                  const identity = getIdentity(room);
-                  const count = room.participant_count || 0;
-                  const busy = joiningRoomId === room.id;
-
-                  return (
-                    <article
-                      key={room.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Open ${normalizeTopicRoomName(room.name)}`}
-                      onClick={() => navigate(`/topic-room/${room.id}`)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          navigate(`/topic-room/${room.id}`);
-                        }
-                      }}
-                      style={{
-                        animationDelay: `${Math.min(index, 6) * 55}ms`,
-                        scrollSnapAlign: 'start',
-                      }}
-                      className="social-enter social-press social-surface relative flex w-[200px] sm:w-[248px] shrink-0 cursor-pointer select-none flex-col overflow-hidden rounded-2xl p-3 sm:rounded-3xl sm:p-4 hover:border-primary/25"
-                    >
-                      <span
-                        aria-hidden
-                        className={`pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl ${identity.glow}`}
-                      />
-
-                      <div className="relative flex items-start justify-between">
-                        <div
-                          className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl ${identity.surface}`}
-                        >
-                          <span
-                            className={`text-[15px] font-extrabold tracking-tight ${identity.glyph}`}
-                          >
-                            {getMonogram(room.name)}
-                          </span>
-                        </div>
-
-                        {liveIds.has(room.id) && (
-                          <span className="relative mt-1 flex h-2 w-2">
-                            <span
-                              className={`wiz-live-ping absolute inline-flex h-full w-full rounded-full ${identity.pulse}`}
-                            />
-                            <span
-                              className={`relative inline-flex h-2 w-2 rounded-full ${identity.pulse}`}
-                            />
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="relative mt-3 truncate text-[15px] font-bold text-foreground">
-                        {normalizeTopicRoomName(room.name)}
-                      </h3>
-
-                      <p className="relative mt-1 line-clamp-2 h-9 text-[12.5px] leading-[18px] text-muted-foreground">
-                        {room.description || 'Join the discussion'}
-                      </p>
-
-                      <div className="relative mt-2.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
-                        <Users className="h-3.5 w-3.5" />
-                        {formatCount(count)} {count === 1 ? 'member' : 'members'}
-                      </div>
-
-                      {room.isJoined ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="relative mt-3 h-9 w-full rounded-full bg-muted text-[13px] font-bold text-foreground hover:bg-muted/80"
-                          onClick={(event) => handleOpenRoom(room.id, event)}
-                        >
-                          Open
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          className="relative mt-3 h-9 w-full rounded-full text-[13px] font-bold shadow-sm shadow-primary/25"
-                          onClick={(event) => handleJoinRoom(room.id, event)}
-                          disabled={busy || isOffline}
-                        >
-                          {busy ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            'Join'
-                          )}
-                        </Button>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
           {/* ---------------- Section header ---------------- */}
           <div className="mb-2.5 flex select-none items-center gap-2 px-0.5">
-            <h2 className="text-[15px] font-extrabold tracking-tight text-foreground">
+            <h2 className="text-[12px] font-bold sm:text-[15px] text-foreground">
               {sectionTitle}
             </h2>
 
@@ -859,20 +742,20 @@ const Topics = () => {
               ))}
             </div>
           ) : visibleRooms.length === 0 ? (
-            <div className="social-enter social-surface flex min-h-[44vh] flex-col items-center justify-center rounded-3xl px-6 py-10 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10">
+            <div className="social-enter social-surface flex min-h-[150px] sm:min-h-[220px] flex-col items-center justify-center rounded-lg px-4 py-5 sm:px-6 sm:py-8 text-center">
+              <div className="mb-2 flex h-9 w-9 sm:mb-4 sm:h-14 sm:w-14 items-center justify-center rounded-3xl bg-primary/10">
                 {searchTerm ? (
-                  <Search className="h-7 w-7 text-primary" />
+                  <Search className="h-4 w-4 text-primary sm:h-6 sm:w-6" />
                 ) : filter === 'joined' ? (
-                  <Users className="h-7 w-7 text-primary" />
+                  <Users className="h-4 w-4 text-primary sm:h-6 sm:w-6" />
                 ) : isOffline ? (
-                  <WifiOff className="h-7 w-7 text-primary" />
+                  <WifiOff className="h-4 w-4 text-primary sm:h-6 sm:w-6" />
                 ) : (
-                  <MessageCircle className="h-7 w-7 text-primary" />
+                  <MessageCircle className="h-4 w-4 text-primary sm:h-6 sm:w-6" />
                 )}
               </div>
 
-              <h3 className="text-[17px] font-extrabold tracking-tight text-foreground">
+              <h3 className="text-[13px] font-bold sm:text-[17px] text-foreground">
                 {searchTerm
                   ? 'No matches found'
                   : filter === 'joined'
@@ -882,7 +765,7 @@ const Topics = () => {
                       : 'No communities yet'}
               </h3>
 
-              <p className="mt-1.5 max-w-[16rem] text-[13.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 max-w-[16rem] text-[11px] sm:text-[13px] leading-relaxed text-muted-foreground">
                 {searchTerm
                   ? 'Try a different name or keyword.'
                   : filter === 'joined'
@@ -894,14 +777,14 @@ const Topics = () => {
 
               {searchTerm ? (
                 <Button
-                  className="mt-5 h-10 rounded-full px-6 text-[13px] font-bold"
+                  className="mt-3 h-8 rounded-md px-3 text-[11px] sm:h-10 sm:text-[13px] font-bold"
                   onClick={() => setSearchTerm('')}
                 >
                   Clear search
                 </Button>
               ) : filter === 'joined' ? (
                 <Button
-                  className="mt-5 h-10 rounded-full px-6 text-[13px] font-bold"
+                  className="mt-3 h-8 rounded-md px-3 text-[11px] sm:h-10 sm:text-[13px] font-bold"
                   onClick={() => setFilter('all')}
                 >
                   Discover communities
@@ -918,7 +801,7 @@ const Topics = () => {
             </div>
           ) : (
             /* ---------------- Community feed ---------------- */
-            <section aria-label="Topic rooms" className="space-y-2">
+            <section aria-label="Topic rooms" className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
               {visibleRooms.map((room, index) => {
                 const identity = getIdentity(room);
                 const count = room.participant_count || 0;
@@ -938,13 +821,13 @@ const Topics = () => {
                       }
                     }}
                     style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-                    className="social-enter social-press social-surface flex cursor-pointer select-none items-center gap-3 rounded-2xl p-3 hover:border-primary/25 hover:bg-card/80"
+                    className="social-enter social-press social-surface flex cursor-pointer select-none items-center gap-2 rounded-lg p-2.5 sm:gap-3 sm:p-3 hover:border-primary/25 hover:bg-card/80"
                   >
                     <div
-                      className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl ${identity.surface}`}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:h-[52px] sm:w-[52px] ${identity.surface}`}
                     >
                       <span
-                        className={`text-[16px] font-extrabold tracking-tight ${identity.glyph}`}
+                        className={`text-[12px] font-bold sm:text-[16px] ${identity.glyph}`}
                       >
                         {getMonogram(room.name)}
                       </span>
@@ -952,7 +835,7 @@ const Topics = () => {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <h3 className="truncate text-[15px] font-bold leading-tight text-foreground">
+                        <h3 className="truncate text-[12px] font-semibold leading-tight sm:text-[15px] text-foreground">
                           {normalizeTopicRoomName(room.name)}
                         </h3>
 
@@ -963,11 +846,11 @@ const Topics = () => {
                         )}
                       </div>
 
-                      <p className="mt-0.5 line-clamp-1 text-[13px] leading-snug text-muted-foreground">
+                      <p className="mt-0.5 line-clamp-1 text-[10px] sm:text-[13px] leading-snug text-muted-foreground">
                         {room.description || 'Join the discussion'}
                       </p>
 
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
+                      <div className="mt-1 flex items-center gap-1 text-[9px] sm:mt-1.5 sm:gap-1.5 sm:text-[11.5px] font-semibold text-muted-foreground">
                         <Users className="h-3 w-3" />
                         <span className="tabular-nums">{formatCount(count)}</span>
                         <span>{count === 1 ? 'member' : 'members'}</span>
@@ -993,7 +876,7 @@ const Topics = () => {
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="h-9 shrink-0 rounded-full bg-muted px-4 text-[13px] font-bold text-foreground hover:bg-muted/80"
+                        className="h-8 shrink-0 rounded-md sm:h-9 bg-muted px-2.5 text-[11px] font-semibold sm:px-4 sm:text-[13px] text-foreground hover:bg-muted/80"
                         onClick={(event) => handleOpenRoom(room.id, event)}
                       >
                         Open
@@ -1001,7 +884,7 @@ const Topics = () => {
                     ) : (
                       <Button
                         size="sm"
-                        className="h-9 shrink-0 rounded-full px-4 text-[13px] font-bold shadow-sm shadow-primary/25"
+                        className="h-8 shrink-0 rounded-md sm:h-9 px-2.5 text-[11px] font-semibold sm:px-4 sm:text-[13px] shadow-sm shadow-primary/25"
                         onClick={(event) => handleJoinRoom(room.id, event)}
                         disabled={busy || isOffline}
                       >
@@ -1019,9 +902,9 @@ const Topics = () => {
           )}
 
           {error && (
-            <div className="social-enter social-surface mt-4 flex items-start gap-2.5 rounded-2xl p-3.5">
+            <div className="social-enter social-surface mt-4 flex items-start gap-2.5 rounded-lg p-2.5 sm:p-3.5">
               <AlertCircle className="mt-px h-4 w-4 shrink-0 text-muted-foreground" />
-              <p className="text-[13px] font-medium leading-snug text-muted-foreground">
+              <p className="text-[11px] font-medium leading-snug sm:text-[13px] text-muted-foreground">
                 Couldn't refresh communities. Your saved rooms are still available.
               </p>
             </div>

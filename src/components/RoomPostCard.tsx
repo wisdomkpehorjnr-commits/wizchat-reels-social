@@ -57,7 +57,7 @@ const CachedPostImage = ({ src, onClick }: { src: string; onClick: () => void })
       <img
         src={cachedUrl}
         alt="Post content"
-        className="aspect-[4/3] w-full object-cover transition-opacity hover:opacity-95 sm:aspect-auto sm:max-h-[32rem]"
+        className="aspect-[3/2] w-full object-cover transition-opacity hover:opacity-95 sm:aspect-auto sm:max-h-[32rem]"
         onError={() => setLoadFailed(true)}
       />
     </div>
@@ -654,21 +654,21 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
 
   return (
     <>
-      <Card className="social-surface social-enter w-full overflow-hidden rounded-2xl text-card-foreground">
+      <Card className="social-surface w-full overflow-hidden rounded-lg text-card-foreground">
         <CardContent className="p-0">
           {/* Home-style post header */}
-          <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-4">
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:pb-3 sm:pt-4">
             <div className="min-w-0 flex-1">
               <ClickableUserInfo
                 user={post.user}
                 showAvatar={true}
                 showName={true}
-                avatarSize="w-9 h-9"
+                avatarSize="w-8 h-8 sm:w-9 sm:h-9"
               />
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+              <span className="whitespace-nowrap text-[9px] sm:text-[11px] text-muted-foreground">
                 {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
               </span>
 
@@ -719,11 +719,11 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
           ) : (
             <div>
               {post.content && (
-                <div className="px-4 pb-3">
+                <div className="px-3 pb-2 sm:px-4 sm:pb-3">
                   <ReadMoreText
                     text={post.content}
                     maxLength={220}
-                    className="text-sm text-foreground"
+                    className="text-[12px] leading-relaxed text-foreground sm:text-sm"
                   />
                 </div>
               )}
@@ -740,7 +740,7 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
                   <video
                     src={post.video_url}
                     controls
-                    className="max-h-[32rem] w-full cursor-pointer"
+                    className="max-h-[18rem] w-full cursor-pointer sm:max-h-[32rem]"
                     preload="metadata"
                     onError={(e) => {
                       const target = e.currentTarget;
@@ -761,7 +761,7 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
           )}
 
           {/* Familiar post actions */}
-          <div className="px-3 pb-3">
+          <div className="px-2 pb-1 sm:px-3 sm:pb-3">
             <FbPostActions
               isLiked={isLiked}
               likeCount={likeCount}
@@ -790,15 +790,15 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
 
       {/* Comment Modal */}
       <Dialog open={showCommentModal} onOpenChange={setShowCommentModal}>
-        <DialogContent className="flex max-h-[86dvh] w-[calc(100%-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-[26px] border-border/60 bg-popover p-0 text-popover-foreground shadow-2xl">
-          <DialogHeader className="border-b border-border/50 px-5 py-4 text-left">
-            <DialogTitle className="text-lg font-extrabold tracking-tight text-foreground">
+        <DialogContent className="flex max-h-[86dvh] w-[calc(100%_-_1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-lg border-border/60 bg-popover p-0 text-popover-foreground shadow-2xl">
+          <DialogHeader className="border-b border-border/50 px-3 py-2.5 text-left sm:px-5 sm:py-4">
+            <DialogTitle className="text-sm font-semibold sm:text-lg text-foreground">
               Comments
               <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{commentCount}</span>
             </DialogTitle>
           </DialogHeader>
 
-          <ScrollArea className="min-h-0 flex-1 px-4 py-4">
+          <ScrollArea className="min-h-0 flex-1 px-3 py-3 sm:px-4 sm:py-4">
             {loadingComments ? (
               <div className="flex justify-center items-center py-8">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-primary"></div>
@@ -821,7 +821,7 @@ const RoomPostCard = ({ post, onPostUpdate }: RoomPostCardProps) => {
                       showName={false}
                       avatarSize="w-8 h-8"
                     />
-                    <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-muted/60 px-3.5 py-3">
+                    <div className="min-w-0 flex-1 rounded-lg rounded-tl-sm bg-muted/60 px-3 py-2 sm:py-3">
                       <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <ClickableUserInfo
                           user={comment.user}
