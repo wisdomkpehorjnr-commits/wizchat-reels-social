@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: wizchat-android-apk-${{ github.ref }}
@@ -76,18 +76,32 @@ jobs:
           cat > release-artifacts/INSTALL.txt <<'EOF'
           WizChat Android APK
 
-          1. Extract this artifact ZIP.
-          2. Open WizChat-Android.apk on your Android device.
-          3. Allow your file manager/browser to install unknown apps if Android asks.
-          4. Continue with Install.
+          Download WizChat-Android.apk directly from the GitHub Releases page.
+          Open the APK on your Android device and install it.
+          Allow your browser or file manager to install unknown apps if Android asks.
 
           This is an installable debug-signed APK built from the repository's main branch.
           EOF
 
-      - name: Upload installable APK
+      - name: Upload installable APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: WizChat-Android-APK
           path: release-artifacts/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish direct APK download on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-latest"
+          NOTES="Installable WizChat Android APK built from main. This is a debug-signed testing build, not a Play Store production-signed release."
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "WizChat Android APK" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "WizChat Android APK" --notes "$NOTES" --prerelease
+          fi
+
+          gh release upload "$TAG" release-artifacts/WizChat-Android.apk --clobber
