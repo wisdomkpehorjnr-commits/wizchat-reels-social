@@ -41,7 +41,7 @@ jobs:
       - name: Install Android 17 (API 37) build platform
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Install locked web-app dependencies
         run: npm ci --no-audit --no-fund
