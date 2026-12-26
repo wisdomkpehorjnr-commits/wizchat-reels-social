@@ -44,7 +44,7 @@ jobs:
           sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Install locked web-app dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Install Capacitor 9 build tooling
         run: >
