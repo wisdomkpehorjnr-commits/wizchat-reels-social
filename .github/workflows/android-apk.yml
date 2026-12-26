@@ -1,0 +1,93 @@
+name: Build WizChat Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wizchat-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build installable Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout WizChat
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 17 (API 37) build platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Install locked web-app dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Capacitor 9 build tooling
+        run: >
+          npm install --no-save --no-package-lock --legacy-peer-deps
+          --no-audit --no-fund
+          @capacitor/core@9.2.1
+          @capacitor/android@9.2.1
+          @capacitor/cli@9.2.1
+
+      - name: Build WizChat web application
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Copy web app into Android project
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Prepare APK and checksum
+        run: |
+          mkdir -p release-artifacts
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/WizChat-Android.apk
+          sha256sum release-artifacts/WizChat-Android.apk > release-artifacts/SHA256SUMS.txt
+          cat > release-artifacts/INSTALL.txt <<'EOF'
+          WizChat Android APK
+
+          1. Extract this artifact ZIP.
+          2. Open WizChat-Android.apk on your Android device.
+          3. Allow your file manager/browser to install unknown apps if Android asks.
+          4. Continue with Install.
+
+          This is an installable debug-signed APK built from the repository's main branch.
+          EOF
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WizChat-Android-APK
+          path: release-artifacts/
+          if-no-files-found: error
+          retention-days: 30
